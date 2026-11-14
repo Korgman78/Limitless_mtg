@@ -13,7 +13,7 @@ from pathlib import Path
 # 1. CONFIGURATION
 # ==============================================================================
 
-TARGET_SET_CODES = ["FRA", "TRK"]
+TARGET_SET_CODES = ["TRK"]
 TARGET_FORMATS = ["PremierDraft", "TradDraft", "ArenaDirect_Sealed"]
 
 # --- ENVIRONNEMENT ---

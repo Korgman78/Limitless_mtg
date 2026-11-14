@@ -26,10 +26,10 @@ HAS_HISTORY_DATE = True
 
 # ✅ VARIABLE DE CIBLAGE (liste de codes, ou liste vide pour tous les sets actifs)
 # ⚠️ Ce script croise TARGET_SET_CODES avec les sets `active=true` de Supabase :
-# un set listé ici mais inactif est ignoré (warning). TRK reste donc inerte
+# un set listé ici mais inactif est ignoré (warning) : un nouveau set reste inerte
 # jusqu'au passage en actif ; comme chaque run refetch toute la fenêtre depuis
 # `start_date`, le 1er run après activation rattrape l'historique complet.
-TARGET_SET_CODES = ["FRA", "TRK"]  # Ex: ["TLA", "FDN", "DSK"] ou [] pour tous
+TARGET_SET_CODES = ["TRK"]  # Ex: ["TLA", "FDN", "DSK"] ou [] pour tous
 
 ALL_FORMATS = ["PremierDraft", "TradDraft", "Sealed", "ArenaDirect_Sealed"]
 

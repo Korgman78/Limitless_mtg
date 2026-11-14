@@ -13,10 +13,10 @@ from pathlib import Path
 
 # Sets et formats à traiter (modifiable)
 # Ce script ne consulte PAS le flag `active` : les sets listés ici sont scrapés
-# tels quels. C'est voulu — le scrap ne voit que les dernières 24 h, donc TRK doit
-# être ciblé AVANT la sortie Arena (2026-11-10) sous peine de perdre les premiers
-# jours de trophy decks, qui ne sont pas rattrapables sans replay manuel `--date`.
-TARGET_SET_CODES = ["FRA", "TRK"]  # Ex: ["FDN", "DSK"] ou [] pour tous les sets actifs
+# tels quels. C'est voulu — le scrap ne voit que les dernières 24 h, donc un nouveau set doit
+# être ciblé AVANT sa sortie Arena sous peine de perdre les premiers
+# jours de trophy decks (rattrapables via `--since`, ou le workflow manuel).
+TARGET_SET_CODES = ["TRK"]  # Ex: ["FDN", "DSK"] ou [] pour tous les sets actifs
 TARGET_FORMATS = ["PremierDraft", "TradDraft", "ArenaDirect_Sealed"]  # Formats à scraper
 
 # Date cible (None = dernières 24h, ou "YYYY-MM-DD" pour une date spécifique)
