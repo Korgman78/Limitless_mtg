@@ -4,8 +4,18 @@ on:
   schedule:
     # Se lance tous les jours à 16:00 UTC
     - cron: '46 15 * * *'
-  # Permet de lancer manuellement depuis GitHub
+  # Permet de lancer manuellement depuis GitHub. Les champs servent au
+  # rattrapage : le scrap normal ne voit que les dernieres 24 h.
   workflow_dispatch:
+    inputs:
+      since:
+        description: 'Rattrapage : tous les trophees depuis YYYY-MM-DD (vide = dernieres 24 h)'
+        required: false
+        default: ''
+      sets:
+        description: 'Codes des sets separes par des espaces (vide = ciblage du script)'
+        required: false
+        default: ''
 
 jobs:
   trophy-decks-pipeline:
@@ -31,7 +41,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           LANDS17_COOKIE: ${{ secrets.LANDS17_COOKIE }}
-        run: python backend/etl_script_trophydecks.py
+          SINCE: ${{ github.event.inputs.since }}
+          SETS: ${{ github.event.inputs.sets }}
+        run: |
+          ARGS=""
+          if [ -n "$SINCE" ]; then ARGS="$ARGS --since $SINCE"; fi
+          if [ -n "$SETS" ]; then ARGS="$ARGS --sets $SETS"; fi
+          python backend/etl_script_trophydecks.py $ARGS
 
       # Étape 2: Calcul des synergies (lift scores)
       - name: 2/3 - Calculate Synergies
