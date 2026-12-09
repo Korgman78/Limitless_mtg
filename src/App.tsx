@@ -69,23 +69,20 @@ const Sidebar = React.memo<SidebarProps>(({ activeTab, onTabChange, onPrefetch, 
     iconIdle: 'text-indigo-400/85',
   };
 
+  const WORKBENCH_THEME: NavTheme = {
+    activeCard: 'bg-gradient-to-r from-emerald-500/20 via-emerald-500/12 to-indigo-500/12 border-emerald-400/50 shadow-[0_8px_24px_-14px_rgba(16,185,129,0.65)]',
+    rail: 'bg-gradient-to-b from-emerald-400 to-indigo-400',
+    iconActive: 'text-emerald-300',
+    iconIdle: 'text-emerald-400/90',
+  };
+
   const NAV_THEMES: Record<string, NavTheme> = {
     decks: ANALYTICS_THEME,
     cards: ANALYTICS_THEME,
     compare: ANALYTICS_THEME,
     trophies: ANALYTICS_THEME,
-    lab: {
-      activeCard: 'bg-gradient-to-r from-indigo-500/20 via-indigo-500/12 to-emerald-500/15 border-indigo-400/50 shadow-[0_8px_24px_-14px_rgba(99,102,241,0.75)]',
-      rail: 'bg-gradient-to-b from-emerald-400 to-indigo-400',
-      iconActive: 'text-emerald-300',
-      iconIdle: 'text-emerald-400/90',
-    },
-    practice: {
-      activeCard: 'bg-gradient-to-r from-emerald-500/20 via-teal-500/12 to-indigo-500/12 border-emerald-400/50 shadow-[0_8px_24px_-14px_rgba(16,185,129,0.65)]',
-      rail: 'bg-gradient-to-b from-emerald-400 to-teal-400',
-      iconActive: 'text-teal-300',
-      iconIdle: 'text-teal-400/90',
-    },
+    lab: WORKBENCH_THEME,
+    practice: WORKBENCH_THEME,
     press: {
       activeCard: 'bg-gradient-to-r from-sky-500/20 via-indigo-500/12 to-indigo-500/10 border-sky-400/50 shadow-[0_8px_24px_-14px_rgba(56,189,248,0.6)]',
       rail: 'bg-gradient-to-b from-sky-400 to-indigo-400',
@@ -855,7 +852,7 @@ export default function MTGLimitedApp(): React.ReactElement {
       <AnimatePresence>
         {error && <ErrorBanner key="error-banner" message={error} onDismiss={handleCloseError} />}
         {selectedDeck && <ArchetypeDashboard key="deck-overlay" deck={selectedDeck} activeFormat={activeFormat} activeSet={activeSet} globalMeanWR={globalMeanWR} totalGames={totalGames} onClose={handleCloseDeck} onCardClick={handleCardSelect} />}
-        {showMatrixView && <MatrixViewOverlay key="matrix-overlay" cards={cards} decks={decks} activeSet={activeSet} activeFormat={activeFormat} archetypeFilter={archetypeFilter} globalMeanWR={globalMeanWR} onClose={handleCloseMatrix} onCardSelect={handleCardSelect} />}
+        {showMatrixView && <MatrixViewOverlay key="matrix-overlay" cards={cards} globalCards={globalCards.length ? globalCards : cards} decks={decks} activeSet={activeSet} activeFormat={activeFormat} archetypeFilter={archetypeFilter} globalMeanWR={globalMeanWR} onClose={handleCloseMatrix} onCardSelect={handleCardSelect} />}
         {showSynergies && <CardSynergiesOverlay key="synergies-overlay" cards={globalCards.length ? globalCards : cards} activeSet={activeSet} activeFormat={activeFormat} onClose={handleCloseSynergies} onCardSelect={handleCardSelect} />}
         {selectedCard && <CardDetailOverlay key="card-overlay" card={selectedCard} activeFormat={activeFormat} activeSet={activeSet} decks={decks} cards={activeTab === 'cards' ? cards : (globalCards.length ? globalCards : cards)} globalMeanWR={globalMeanWR} onClose={handleCloseCard} onCardSelect={handleCardSelect} />}
         {showGuide && (
@@ -1868,16 +1865,10 @@ export default function MTGLimitedApp(): React.ReactElement {
             type="button"
             aria-current={activeTab === 'lab' ? 'page' : undefined}
             onClick={() => handleTabChange('lab')}
-            className="flex flex-col items-center justify-center gap-0.5 py-0.5 rounded-xl transition-all"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${activeTab === 'lab' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
           >
-            <span className={`inline-flex items-center justify-center w-11 h-7 rounded-full border transition-all ${
-              activeTab === 'lab'
-                ? 'bg-gradient-to-r from-indigo-500 to-emerald-500 text-white border-emerald-300/60 shadow-[0_0_18px_rgba(99,102,241,0.55)]'
-                : 'bg-indigo-500/15 text-emerald-300 border-indigo-400/35 hover:bg-indigo-500/25'
-            }`}>
-              <FlaskConical size={16} strokeWidth={2.5} />
-            </span>
-            <span className={`text-[10px] font-black tracking-wide ${activeTab === 'lab' ? 'text-emerald-300' : 'text-indigo-200'}`}>Lab</span>
+            <FlaskConical size={20} strokeWidth={activeTab === 'lab' ? 2.5 : 2} />
+            <span className="text-[10px] font-bold">Lab</span>
           </button>
 
           <button

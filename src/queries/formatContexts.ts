@@ -40,7 +40,7 @@ export const AGGREGATE_NAMES = new Set([
   'Three-color + Splash', 'Mono-color', 'Mono-color + Splash',
 ])
 
-async function loadFormatContexts(activeSet: string, activeFormat: string): Promise<FormatContexts> {
+export async function loadFormatContexts(activeSet: string, activeFormat: string): Promise<FormatContexts> {
   // A set/format holds ~7k card_stats rows (≈250 cards × ~20 archetype
   // contexts), well over the server's hard 1000-row cap, so we must page.
   // Ordering is by (card_name, filter_context) — a deterministic total

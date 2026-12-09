@@ -46,6 +46,7 @@ export const CompareDetailSheet: React.FC<Props> = ({ row: r, settings: s, domai
   const side = (which: 'a' | 'b') => {
     const v = which === 'a' ? r.a : r.b;
     const raw = which === 'a' ? r.rawA : r.rawB;
+    const alsa = which === 'a' ? r.alsaA : r.alsaB;
     const games = which === 'a' ? r.gamesA : r.gamesB;
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
@@ -63,8 +64,9 @@ export const CompareDetailSheet: React.FC<Props> = ({ row: r, settings: s, domai
             <span className="text-xs font-semibold tabular-nums text-slate-400">({raw.toFixed(1)}%)</span>
           )}
         </div>
-        <div className="text-[11px] text-slate-500">
-          {games !== null && <>{fmtGames(games)} {r.kind === 'card' ? 'games in hand' : 'games'}</>}
+        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          {alsa != null && <span className="font-mono text-slate-300">ALSA {alsa.toFixed(2)}</span>}
+          {games !== null && <span>{fmtGames(games)} {r.kind === 'card' ? 'GIH' : 'games'}</span>}
         </div>
       </div>
     );

@@ -41,13 +41,13 @@ const SECTIONS: GuideSection[] = [
     see: [
       { b: 'Metagame charts', t: ' — the share of games played by each archetype, plus a colour-pair breakdown.' },
       { b: 'Archetypes Breakdown', t: ' — every 2 & 3-colour pair with its win rate, meta share % and a sparkline of its recent trend. Win rates are tinted green/red vs the format average.' },
-      { b: 'Format Blueprint', t: ' — the format’s DNA: the Prince-O-Meter (how much bombs/rares decide games), best & worst cards by rarity and by colour, and Archetype & Colour Balance scores out of 10.' },
+      { b: 'Format Blueprint', t: ' — the format’s DNA: the Prince-O-Meter (how much bombs/rares decide games), breakdowns By Rarity, By Colour, By CMC (Format Tempo), Removal Suite, Set Mechanics & Mana Fixing Atlas, and Archetype & Colour Balance scores out of 10.' },
     ],
     doItems: [
       { b: 'Switch deck type', t: ' between Two colours, + splash, Three colours or more.' },
       { b: 'Open Archetype Analysis', t: ' — click any archetype for its dashboard: win rate, meta share and 14-day trend, plus its best Commons & Uncommons, Hidden Gems (strong cards that go surprisingly late) and Traps (popular cards that underperform in this pairing).' },
       { b: 'Open Metagame Pulse', t: ' (the Live button) to see what’s rising or falling over the last 3 days → since release.' },
-      { b: 'Dig into the Blueprint', t: ' — toggle By Rarity / By Colour, expand a row for top/bottom cards, or compare balance across sets.' },
+      { b: 'Dig into the Blueprint', t: ' — switch between By Rarity, By Colour, By CMC (aggro vs late-game tempo), Removal (non-land removal quality & ALSA by colour) and Mechanics (payoffs WR vs C/U enabler depth + Mana Fixing Atlas), or compare balance across sets.' },
     ],
     proTip: 'The little sparkline next to each archetype is its win-rate trend — a line tilting up means the deck is gaining steam this week.',
     cta: { tab: 'decks', label: 'Open Metagame Breakdown' },
@@ -70,12 +70,12 @@ const SECTIONS: GuideSection[] = [
       { b: 'Filter & sort', t: ' by colour, rarity, mana value (CMC) and by GIH / ALSA / TREND.' },
       { b: 'Search a card', t: ' by name with full-text autocomplete.' },
       { b: 'Open Card Analysis', t: ' — click any card for its detail popup: an evaluation matrix plotting its win rate against pick order, how it performs across the archetypes that play it, and the cards it’s most often played alongside and synergises with.' },
-      { b: 'Open Card Synergies', t: ' — the format’s best pairs, straight from trophy decks: the top combos by synergy (lift) next to the top “often played together”. Type one card for its 10 best partners, or two cards to score that exact pair.' },
-      { b: 'Open Card Graphs', t: ' — three views in one: the WR / ALSA scatter (undervalued cards jump out), a Map where cards cluster by how often they share trophy decks, and Communities that auto-group cards into synergy packages.' },
+      { b: 'Open Card Synergies', t: ' — three global views from trophy decks: Pairs (top combos by lift & “often played with”), Cards (synergy hubs & archetype glue), and Packages (3–5 card dense micro-engines with internal lift, GIH WR & C/U depth). Type one card for its top partners, or two cards to score that exact pair.' },
+      { b: 'Open Card Graphs', t: ' — three views in one: the WR / ALSA scatter (undervalued cards jump out), the Card Map (UMAP clustering by trophy co-play), and Pair Matrix (mono-colour × colour-pair heatmap showing each card’s WR delta vs the host pair, sortable by Spread).' },
       { b: 'Toggle FLEX', t: ' — filter to the format’s flex cards: commons & uncommons with above-average win rate that perform the most consistently across every archetype (the safe, flexible picks).' },
       { b: 'Toggle NICHE', t: ' — the opposite of FLEX: commons & uncommons that over-perform alongside one specific colour and are ordinary without it (hidden gold cards). Mono-colour cards are measured across 2- and 3-colour decks, colourless ones pair by pair. The badge shows the home pair and the win-rate gap. Draft formats only.' },
     ],
-    proTip: 'Sort by ALSA, then look for high win-rate cards that are picked late — those are your sleeper value picks.',
+    proTip: 'Press ⌘K / Ctrl+K from anywhere on desktop to jump straight to any card, archetype or tab — or sort by ALSA to spot high-WR sleeper value picks.',
     cta: { tab: 'cards', label: 'Open Cards Ratings' },
   },
   {
@@ -88,13 +88,14 @@ const SECTIONS: GuideSection[] = [
     tagline: 'See how cards and archetypes shift between two formats — or between player skill levels.',
     see: [
       { b: 'Between formats', t: ' — how archetypes (win rate or meta share) and cards perform in one format vs another, e.g. Arena Direct Sealed vs Premier Draft.' },
-      { b: 'Between skill levels', t: ' — how much better a card does for Top players than for Global players, beyond the usual skill gap.' },
-      { b: 'What does better on each side', t: ' at the top, then the full table: both values on a shared scale, the Shift and the number of games.' },
+      { b: 'Between skill levels', t: ' — how much better a card performs (and how much earlier it gets drafted) for Top players vs Global or Bottom players, beyond the usual skill gap.' },
+      { b: 'Table & Skill Quadrant', t: ' — scan the dumbbell table with raw WR, Shift and games, or switch to Skill Quadrant (Draft formats) to map every card across ALSA draft discipline (X) vs baseline-adjusted WR lift (Y) in 4 strategic quadrants.' },
     ],
     doItems: [
-      { b: 'Pick the two sides', t: ' and swap them with ⇄ — any two formats, or any two player levels.' },
-      { b: 'Sort by any column', t: ', filter by colour or rarity, and keep small samples hidden to avoid noise.' },
-      { b: 'Click a row', t: ' to open the card or archetype details.' },
+      { b: 'Use Quick Presets', t: ' (Bo1 vs Bo3, Arena Direct vs Premier, Top vs Global) or pick any two sides and swap them with ⇄.' },
+      { b: 'Explore the Skill Quadrant', t: ' — filter by quadrant (Secrets, Earlier Picks, Overdrafted Traps, Wheel Build-Arounds) to separate draft discipline from gameplay skill ceiling.' },
+      { b: 'Sort & filter', t: ' by colour, rarity, or any column, and keep small samples hidden on both format and skill comparisons.' },
+      { b: 'Click a row or dot', t: ' to open the card or archetype details.' },
     ],
     proTip: 'Between skill levels reveals skill-testers: cards that win far more in expert hands are worth mastering — or hate-drafting away from opponents.',
     cta: { tab: 'compare', label: 'Open Compare' },
@@ -194,6 +195,7 @@ const GLOSSARY: { term: string; def: string }[] = [
   { term: 'Core card', def: 'One of the highest-frequency pillars that defines an archetype’s skeleton — the cards you almost always run.' },
   { term: 'Lift (synergy)', def: 'How much more often two cards appear together in trophy decks than chance would predict, compared within each archetype so that sharing a colour pair doesn’t count (lift > 1 = they go together). Averaged across a pool, it measures cohesion — used in Card Synergies, Draft Practice and Card Graphs.' },
   { term: 'Often played with', def: 'Raw co-occurrence, read in one direction: when card A is in a trophy deck, card B is there X% of the time. Staples score high here even without a dedicated synergy — unlike lift.' },
+  { term: 'Micro-engine (Package)', def: 'A dense group of 3–5 cards where at least 80% of pairs share a strong archetype-adjusted lift (≥ x1.35). Highlights reproducible C/U draft engines rather than isolated rare combos.' },
 ];
 
 const GLOSSARY_ID = '__glossary';

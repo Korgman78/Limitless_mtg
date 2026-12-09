@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Grid3X3, Search, Palette, Diamond, Network, HelpCircle, Maximize2 } from 'lucide-react';
+import { X, Grid3X3, Search, Palette, Diamond, Network, HelpCircle, Maximize2, TableProperties } from 'lucide-react';
 import type { Card } from '../../types';
 import { RARITY_STYLES } from '../../constants';
 import { normalizeRarity, getDeltaStyle, extractColors, getCardImage } from '../../utils/helpers';
@@ -9,8 +9,9 @@ import { Tooltip } from '../Common/Tooltip';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useCardMap } from '../../queries/useCardMap';
+import { PairMatrixView } from './PairMatrixView';
 
-type ViewMode = 'wralsa' | 'umap' | 'community';
+type ViewMode = 'wralsa' | 'umap' | 'pairs' | 'community';
 
 // Palette des communautés Louvain (couleurs distinctes, cyclique). -1 = isolée.
 const COMMUNITY_COLORS = [
@@ -24,6 +25,7 @@ const communityColor = (c: number): string =>
 const MODES: { id: ViewMode; label: string; Icon: typeof Grid3X3 }[] = [
   { id: 'wralsa', label: 'WR / ALSA', Icon: Grid3X3 },
   { id: 'umap', label: 'Card Map', Icon: Network },
+  { id: 'pairs', label: 'Pair Matrix', Icon: TableProperties },
 ];
 
 interface Deck {
@@ -38,6 +40,7 @@ interface Deck {
 
 interface MatrixViewOverlayProps {
   cards: Card[];
+  globalCards?: Card[];
   decks: Deck[];
   activeSet: string;
   activeFormat: string;
@@ -78,6 +81,7 @@ const getRarityColor = (rarity: string): string => {
 
 const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
   cards,
+  globalCards,
   decks,
   activeSet,
   activeFormat,
@@ -86,9 +90,10 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
   onClose,
   onCardSelect,
 }) => {
-  // View mode: WR/ALSA scatter (default), card UMAP map, or synergy communities
+  // View mode: WR/ALSA scatter (default), card UMAP map, or Card x Pair heatmap
   const [viewMode, setViewMode] = useState<ViewMode>('wralsa');
-  const graphMode = viewMode !== 'wralsa';
+  const graphMode = viewMode === 'umap' || viewMode === 'community';
+  const isPairMatrix = viewMode === 'pairs';
   const [activeCommunity, setActiveCommunity] = useState<number | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
@@ -153,7 +158,7 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
       el.removeEventListener('gesturestart', onGesture as EventListener);
       el.removeEventListener('gesturechange', onGesture as EventListener);
     };
-  }, []);
+  }, [isPairMatrix]);
 
   // Detect if format has ALSA (Draft vs Sealed)
   const isDraft = !activeFormat.toLowerCase().includes('sealed');
@@ -446,6 +451,12 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
         body: 'Each dot is a card. Distance = how often two cards share the same 7-win trophy decks: neighbours are cards that win together, so cards naturally cluster into archetype packages. The axes themselves mean nothing — only closeness matters. Use it to spot a card’s package and its interchangeable alternatives.',
       };
     }
+    if (viewMode === 'pairs') {
+      return {
+        title: 'Pair Matrix — archetype fit heatmap',
+        body: 'Shows how each mono-color or colorless card performs across its color pairs. Cells show Card GIH WR minus the pure Pair WR — green = over-performs in that archetype, red = drags it down. Sort by Spread to spot secret two-color niche cards vs consistent flex picks.',
+      };
+    }
     if (viewMode === 'community') {
       return {
         title: 'Communities — synergy packages',
@@ -489,17 +500,28 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
     };
   }, [isDraft, displayMaxWR, displayMinWR, yAvg]);
 
-  // Close overlay on Escape
+  // Close overlay on Escape (unless user is clearing a focused search input)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (activeEl && activeEl.tagName === 'INPUT') {
+          if (searchTerm) {
+            e.stopPropagation();
+            setSearchTerm('');
+            return;
+          }
+          activeEl.blur();
+          e.stopPropagation();
+          return;
+        }
         e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, searchTerm]);
 
   return (
     <motion.div
@@ -538,7 +560,9 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
             </div>
             <div className="flex items-center gap-2">
               <p className="text-xs text-slate-500 truncate">
-                {activeFormat} • {archetypeFilter === 'Global' ? 'Global' : archetypeFilter} • {graphMode ? `${cardDots.length} / ${filteredCards.length} mapped` : `${filteredCards.length} cards`}
+                {isPairMatrix
+                  ? `${activeFormat} • Pair Performance Heatmap`
+                  : `${activeFormat} • ${archetypeFilter === 'Global' ? 'Global' : archetypeFilter} • ${graphMode ? `${cardDots.length} / ${filteredCards.length} mapped` : `${filteredCards.length} cards`}`}
               </p>
               {viewMode === 'wralsa' && correlation !== null && (
                 <Tooltip content={
@@ -612,6 +636,39 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Pair Matrix Mode */}
+      {isPairMatrix ? (
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="px-3 py-2 border-b border-slate-800 bg-slate-900/50">
+            <div className="relative max-w-xs">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                placeholder="Search card in matrix..."
+                className="w-full pl-8 pr-7 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+          <PairMatrixView
+            cards={globalCards && globalCards.length > 0 ? globalCards : cards}
+            activeSet={activeSet}
+            activeFormat={activeFormat}
+            searchTerm={debouncedSearch}
+            onCardSelect={onCardSelect}
+          />
+        </div>
+      ) : (
+      <>
       {/* Filters */}
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 p-3 border-b border-slate-800 bg-slate-900/50">
         {/* Line 1: Colors + Search (mobile) / All inline (desktop) */}
@@ -1112,6 +1169,8 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+      </>
+      )}
 
     </motion.div>
   );

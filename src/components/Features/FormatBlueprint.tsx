@@ -2,13 +2,15 @@ import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, ChevronRight,
-  Gem, CircleDot, BarChart3, Trophy, Skull, Sparkles, Zap, HelpCircle, ScatterChart, X, ZoomIn, RotateCcw
+  Gem, CircleDot, BarChart3, Trophy, Skull, Sparkles, Zap, HelpCircle, ScatterChart, X, ZoomIn, RotateCcw, Crosshair, Gauge
 } from 'lucide-react';
 import type { Card, Deck } from '../../types';
 import { normalizeRarity, extractColors } from '../../utils/helpers';
 import { Tooltip } from '../Common/Tooltip';
 import { PrinceOMeter } from './PrinceOMeter';
+import { FormatBlueprintMechanics, buildMechanicsAndFixing } from './FormatBlueprintMechanics';
 import { useFormatBalance } from '../../queries/useFormatBalance';
+import { useCardImages } from '../../queries/useCardImages';
 import { FORMAT_OPTIONS, RARITY_STYLES } from '../../constants';
 
 interface FormatBlueprintProps {
@@ -30,15 +32,23 @@ interface CardStat {
 interface StatRow {
   key: string;
   label: string;
+  mobileLabel?: string;
   icon: React.ReactNode;
   wr: number;
   delta: number;
   variance: number;
   color: string;
   bgColor: string;
+  count?: number;
+  avgCmc?: number | null;
+  avgAlsa?: number | null;
+  allCards?: CardStat[];
   top10: CardStat[];
   bottom10: CardStat[];
 }
+
+const EMPTY_META: Record<string, import('../../queries/useCardImages').SetCardMeta> = {};
+const BASIC_LAND_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']);
 
 // Calculate standard deviation
 const calcVariance = (values: number[], mean: number): number => {
@@ -111,10 +121,21 @@ const getFormatShort = (format: string): string => {
 
 export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, globalMeanWR, activeSet, activeFormat, onCardSelect }) => {
   const [isExpanded, setIsExpanded] = useState(true);
-  const [activeTab, setActiveTab] = useState<'rarity' | 'color'>('rarity');
+  const [activeTab, setActiveTab] = useState<'rarity' | 'color' | 'cmc' | 'removal' | 'mechanics'>('rarity');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [statsMode, setStatsMode] = useState<'all' | 'top10' | 'bottom10'>('all');
+  const [cmcRarityMode, setCmcRarityMode] = useState<'cu' | 'all'>('cu');
+  const [cmcTypeMode, setCmcTypeMode] = useState<'all' | 'creature' | 'noncreature'>('all');
+  const [removalRarityMode, setRemovalRarityMode] = useState<'cu' | 'all'>('cu');
   const [isBalanceChartOpen, setIsBalanceChartOpen] = useState(false);
+
+  const isSealed = activeFormat.toLowerCase().includes('sealed');
+  const { data: cardCatalog, isLoading: cardCatalogLoading } = useCardImages(activeSet);
+  const metaByName = cardCatalog?.metaByName ?? EMPTY_META;
+
+  useEffect(() => {
+    setExpandedRow(null);
+  }, [activeSet, activeFormat]);
 
   useEffect(() => {
     if (!isBalanceChartOpen) return;
@@ -289,27 +310,25 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
       label: string,
       icon: React.ReactNode,
       color: string,
-      bgColor: string
+      bgColor: string,
+      mode: 'all' | 'top10' | 'bottom10' = statsMode,
+      mobileLabel?: string,
     ): StatRow => {
       // Sort by WR for top/bottom
       const sorted = [...cardList].sort((a, b) => b.gih_wr! - a.gih_wr!);
-      const top10 = sorted.slice(0, 10).map(c => ({
+      const allCards = sorted.map(c => ({
         card: c,
         name: c.name,
         wr: c.gih_wr!,
         delta: c.gih_wr! - globalMeanWR
       }));
-      const bottom10 = sorted.slice(-10).reverse().map(c => ({
-        card: c,
-        name: c.name,
-        wr: c.gih_wr!,
-        delta: c.gih_wr! - globalMeanWR
-      }));
+      const top10 = allCards.slice(0, 10);
+      const bottom10 = allCards.slice(-10).reverse();
 
-      // Calculate stats based on statsMode
-      const statsCards = statsMode === 'top10'
+      // Calculate stats based on explicit mode (never leak Top10/Btm10 into CMC/Removal)
+      const statsCards = mode === 'top10'
         ? sorted.slice(0, 10)
-        : statsMode === 'bottom10'
+        : mode === 'bottom10'
           ? sorted.slice(-10)
           : cardList;
       const wrs = statsCards.map(c => c.gih_wr!);
@@ -317,7 +336,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
       const delta = avg - globalMeanWR;
       const variance = calcVariance(wrs, avg);
 
-      return { key, label, icon, wr: avg, delta, variance, color, bgColor, top10, bottom10 };
+      return { key, label, mobileLabel, icon, wr: avg, delta, variance, color, bgColor, allCards, top10, bottom10 };
     };
 
     // By Rarity (apply color filter if active)
@@ -409,10 +428,139 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
       deckCount: validDecks.length
     };
 
-    return { rarityStats, colorStats, overallVariance, totalCards: validCards.length, formatBalance };
-  }, [cards, decks, globalMeanWR, statsMode, colorFilters, rarityFilters]);
+    // --- BY CMC (Format Speed, non-lands only) ---
+    const nonLandValid = validCards.filter(c => {
+      if (BASIC_LAND_NAMES.has(c.name)) return false;
+      const m = metaByName[c.name];
+      return m != null && m.cmc != null && m.cardType.trim().length > 0 && !/\bLand\b/i.test(m.cardType);
+    });
+    const hasCmcData = nonLandValid.length > 0;
+    const cmcFiltered = nonLandValid.filter(c => {
+      if (cmcRarityMode === 'cu') {
+        const r = normalizeRarity(c.rarity);
+        if (r !== 'C' && r !== 'U') return false;
+      }
+      if (cmcTypeMode !== 'all') {
+        const isCrea = /\bCreature\b/i.test(metaByName[c.name]?.cardType ?? '');
+        if (cmcTypeMode === 'creature' && !isCrea) return false;
+        if (cmcTypeMode === 'noncreature' && isCrea) return false;
+      }
+      return true;
+    });
 
-  const activeStats = activeTab === 'rarity' ? stats.rarityStats : stats.colorStats;
+    const cmcBuckets: Record<string, Card[]> = { '1': [], '2': [], '3': [], '4': [], '5': [], '6': [] };
+    for (const c of cmcFiltered) {
+      const cmc = metaByName[c.name]?.cmc ?? 0;
+      const key = cmc <= 1 ? '1' : cmc >= 6 ? '6' : String(cmc);
+      cmcBuckets[key].push(c);
+    }
+    const cmcMeta: Record<string, { label: string; mobileLabel: string; badge: string; color: string; bgColor: string }> = {
+      '1': { label: 'Mana Value ≤1', mobileLabel: 'MV ≤1', badge: '≤1', color: 'text-sky-300', bgColor: 'bg-sky-500' },
+      '2': { label: 'Mana Value 2', mobileLabel: 'MV 2', badge: '2', color: 'text-cyan-300', bgColor: 'bg-cyan-500' },
+      '3': { label: 'Mana Value 3', mobileLabel: 'MV 3', badge: '3', color: 'text-indigo-300', bgColor: 'bg-indigo-500' },
+      '4': { label: 'Mana Value 4', mobileLabel: 'MV 4', badge: '4', color: 'text-violet-300', bgColor: 'bg-violet-500' },
+      '5': { label: 'Mana Value 5', mobileLabel: 'MV 5', badge: '5', color: 'text-purple-300', bgColor: 'bg-purple-500' },
+      '6': { label: 'Mana Value 6+', mobileLabel: 'MV 6+', badge: '6+', color: 'text-amber-300', bgColor: 'bg-amber-500' },
+    };
+    const cmcStats: StatRow[] = ['1', '2', '3', '4', '5', '6'].map(key => {
+      const list = cmcBuckets[key];
+      const base = buildStats(
+        list,
+        `cmc-${key}`,
+        cmcMeta[key].label,
+        <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-black tabular-nums">{cmcMeta[key].badge}</span>,
+        cmcMeta[key].color,
+        cmcMeta[key].bgColor,
+        'all',
+        cmcMeta[key].mobileLabel,
+      );
+      return { ...base, count: list.length };
+    });
+
+    const earlyPool = [...cmcBuckets['1'], ...cmcBuckets['2']];
+    const latePool = [...cmcBuckets['5'], ...cmcBuckets['6']];
+    const earlyAvg = earlyPool.length ? earlyPool.reduce((s, c) => s + c.gih_wr!, 0) / earlyPool.length : null;
+    const lateAvg = latePool.length ? latePool.reduce((s, c) => s + c.gih_wr!, 0) / latePool.length : null;
+    const tempoVerdict = earlyAvg != null && lateAvg != null
+      ? (earlyAvg - lateAvg >= 1.0
+        ? { label: 'Fast / Aggro-leaning', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30', earlyAvg, lateAvg }
+        : lateAvg - earlyAvg >= 1.0
+          ? { label: 'Slow / Late-Game', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', earlyAvg, lateAvg }
+          : { label: 'Balanced Tempo', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', earlyAvg, lateAvg })
+      : null;
+
+    // --- REMOVAL SUITE (non-lands with is_removal = true) ---
+    const allNonLandRemovals = validCards.filter(c => {
+      const m = metaByName[c.name];
+      return m != null && m.isRemoval && !/\bLand\b/i.test(m.cardType);
+    });
+    const hasRemovalData = allNonLandRemovals.length > 0;
+    const filteredRemovals = removalRarityMode === 'cu'
+      ? allNonLandRemovals.filter(c => { const r = normalizeRarity(c.rarity); return r === 'C' || r === 'U'; })
+      : allNonLandRemovals;
+    const removalGroups: Record<string, Card[]> = { W: [], U: [], B: [], R: [], G: [], M: [], C: [] };
+    for (const c of filteredRemovals) {
+      const cols = extractColors(c.colors);
+      if (cols.length === 0) removalGroups.C.push(c);
+      else if (cols.length > 1) removalGroups.M.push(c);
+      else if (removalGroups[cols[0]]) removalGroups[cols[0]].push(c);
+    }
+    const removalStats: StatRow[] = ['W', 'U', 'B', 'R', 'G', 'M', 'C']
+      .filter(k => removalGroups[k].length > 0)
+      .map(key => {
+        const list = removalGroups[key];
+        const base = buildStats(
+          list,
+          `rem-${key}`,
+          colorMeta[key].label,
+          <div className={`w-3 h-3 rounded-full ${colorMeta[key].bgColor}`} />,
+          colorMeta[key].color,
+          colorMeta[key].bgColor,
+          'all',
+        );
+        const cmcs = list.map(c => metaByName[c.name]?.cmc).filter((v): v is number => v != null);
+        const alsas = list.map(c => c.alsa).filter((v): v is number => v != null);
+        return {
+          ...base,
+          count: list.length,
+          avgCmc: cmcs.length ? cmcs.reduce((a, b) => a + b, 0) / cmcs.length : null,
+          avgAlsa: alsas.length ? alsas.reduce((a, b) => a + b, 0) / alsas.length : null,
+        };
+      })
+      .sort((a, b) => b.delta - a.delta);
+
+    const mechanicsAtlas = buildMechanicsAndFixing(validCards, metaByName, globalMeanWR);
+    const hasMechanicsData = mechanicsAtlas.mechanics.length > 0 || mechanicsAtlas.fixingGroups.length > 0;
+
+    return {
+      rarityStats,
+      colorStats,
+      cmcStats,
+      removalStats,
+      mechanicsAtlas,
+      tempoVerdict,
+      hasCmcData,
+      hasRemovalData,
+      hasMechanicsData,
+      overallVariance,
+      totalCards: validCards.length,
+      formatBalance,
+    };
+  }, [cards, decks, globalMeanWR, statsMode, colorFilters, rarityFilters, metaByName, cmcRarityMode, cmcTypeMode, removalRarityMode]);
+
+  useEffect(() => {
+    if (cardCatalogLoading) return;
+    if (activeTab === 'cmc' && !stats.hasCmcData) setActiveTab('rarity');
+    else if (activeTab === 'removal' && !stats.hasRemovalData) setActiveTab('rarity');
+    else if (activeTab === 'mechanics' && !stats.hasMechanicsData) setActiveTab('rarity');
+  }, [activeTab, cardCatalogLoading, stats.hasCmcData, stats.hasRemovalData, stats.hasMechanicsData]);
+
+  const activeStats =
+    activeTab === 'rarity' ? stats.rarityStats
+      : activeTab === 'color' ? stats.colorStats
+        : activeTab === 'cmc' ? stats.cmcStats
+          : activeTab === 'removal' ? stats.removalStats
+            : [];
 
   const toggleRow = (key: string) => {
     setExpandedRow(prev => prev === key ? null : key);
@@ -534,67 +682,78 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                 {/* Row 1: Category tabs + Stats mode */}
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* Category tabs */}
-                  <div className="flex gap-1 p-1 bg-slate-800/50 rounded-lg flex-1 sm:flex-none">
-                    {(['rarity', 'color'] as const).map(tab => (
+                  <div className="flex gap-1 p-1 bg-slate-800/50 rounded-lg flex-1 sm:flex-none overflow-x-auto no-scrollbar">
+                    {([
+                      { id: 'rarity' as const, short: 'Rarity', full: 'By Rarity', show: true },
+                      { id: 'color' as const, short: 'Color', full: 'By Color', show: true },
+                      { id: 'cmc' as const, short: 'CMC', full: 'By CMC', show: stats.hasCmcData },
+                      { id: 'removal' as const, short: 'Rem.', full: 'Removal', show: stats.hasRemovalData },
+                      { id: 'mechanics' as const, short: 'Mech.', full: 'Mechanics', show: stats.hasMechanicsData },
+                    ]).filter(t => t.show).map(tab => (
                       <button
-                        key={tab}
-                        onClick={() => { setActiveTab(tab); setExpandedRow(null); }}
-                        className={`flex-1 sm:flex-none py-2 px-3 sm:px-4 rounded-md text-[11px] sm:text-xs font-bold transition-all ${activeTab === tab
+                        key={tab.id}
+                        onClick={() => { setActiveTab(tab.id); setExpandedRow(null); }}
+                        className={`flex-1 sm:flex-none whitespace-nowrap py-2 px-2.5 sm:px-3.5 rounded-md text-[11px] sm:text-xs font-bold transition-all ${activeTab === tab.id
                             ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/25'
                             : 'text-slate-400 hover:text-slate-300 hover:bg-slate-700/50'
                           }`}
                       >
-                        <span className="sm:hidden">{tab === 'rarity' ? 'Rarity' : 'Color'}</span>
-                        <span className="hidden sm:inline">{tab === 'rarity' ? 'By Rarity' : 'By Color'}</span>
+                        <span className="sm:hidden">{tab.short}</span>
+                        <span className="hidden sm:inline">{tab.full}</span>
                       </button>
                     ))}
                   </div>
 
-                  <div className="w-[1px] h-6 bg-slate-700/50 hidden sm:block" />
+                  {(activeTab === 'rarity' || activeTab === 'color') && (
+                    <>
+                      <div className="w-[1px] h-6 bg-slate-700/50 hidden sm:block" />
 
-                  {/* Stats mode: All / Top 10 / Bottom 10 */}
-                  <div className="flex gap-1 p-1 bg-slate-800/50 rounded-lg">
-                    <Tooltip content={<span className="text-[10px]">Show stats for all cards</span>}>
-                      <button
-                        onClick={() => setStatsMode('all')}
-                        className={`py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'all'
-                            ? 'bg-slate-600 text-white'
-                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
-                          }`}
-                      >
-                        ALL
-                      </button>
-                    </Tooltip>
-                    <Tooltip content={<span className="text-[10px]">Stats for top 10 cards only</span>}>
-                      <button
-                        onClick={() => setStatsMode('top10')}
-                        className={`flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'top10'
-                            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/25'
-                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
-                          }`}
-                      >
-                        <Trophy size={11} />
-                        <span className="sm:hidden">TOP</span>
-                        <span className="hidden sm:inline">TOP 10</span>
-                      </button>
-                    </Tooltip>
-                    <Tooltip content={<span className="text-[10px]">Stats for bottom 10 cards only</span>}>
-                      <button
-                        onClick={() => setStatsMode('bottom10')}
-                        className={`flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'bottom10'
-                            ? 'bg-red-600 text-white shadow-lg shadow-red-500/25'
-                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
-                          }`}
-                      >
-                        <Skull size={11} />
-                        <span className="sm:hidden">BTM</span>
-                        <span className="hidden sm:inline">BTM 10</span>
-                      </button>
-                    </Tooltip>
-                  </div>
+                      {/* Stats mode: All / Top 10 / Bottom 10 */}
+                      <div className="flex gap-1 p-1 bg-slate-800/50 rounded-lg">
+                        <Tooltip content={<span className="text-[10px]">Show stats for all cards</span>}>
+                          <button
+                            onClick={() => setStatsMode('all')}
+                            className={`py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'all'
+                                ? 'bg-slate-600 text-white'
+                                : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
+                              }`}
+                          >
+                            ALL
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={<span className="text-[10px]">Stats for top 10 cards only</span>}>
+                          <button
+                            onClick={() => setStatsMode('top10')}
+                            className={`flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'top10'
+                                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/25'
+                                : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
+                              }`}
+                          >
+                            <Trophy size={11} />
+                            <span className="sm:hidden">TOP</span>
+                            <span className="hidden sm:inline">TOP 10</span>
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={<span className="text-[10px]">Stats for bottom 10 cards only</span>}>
+                          <button
+                            onClick={() => setStatsMode('bottom10')}
+                            className={`flex items-center gap-1 py-2 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-xs font-bold transition-all ${statsMode === 'bottom10'
+                                ? 'bg-red-600 text-white shadow-lg shadow-red-500/25'
+                                : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
+                              }`}
+                          >
+                            <Skull size={11} />
+                            <span className="sm:hidden">BTM</span>
+                            <span className="hidden sm:inline">BTM 10</span>
+                          </button>
+                        </Tooltip>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Row 2: Cross-filters */}
+                {(activeTab === 'rarity' || activeTab === 'color') && (
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">
                     {activeTab === 'rarity' ? 'Filter by color' : 'Filter by rarity'}
@@ -659,20 +818,104 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                     </div>
                   )}
                 </div>
+                )}
+
+                {activeTab === 'cmc' && (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1 p-1 bg-slate-800/50 rounded-lg">
+                        {([['cu', 'C / U'], ['all', 'All Rarities']] as const).map(([id, label]) => (
+                          <button
+                            key={id}
+                            onClick={() => setCmcRarityMode(id)}
+                            className={`px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+                              cmcRarityMode === id ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1 p-1 bg-slate-800/50 rounded-lg">
+                        {([['all', 'All Spells'], ['creature', 'Creatures'], ['noncreature', 'Non-Creatures']] as const).map(([id, label]) => (
+                          <button
+                            key={id}
+                            onClick={() => setCmcTypeMode(id)}
+                            className={`px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+                              cmcTypeMode === id ? 'bg-indigo-600/80 text-white' : 'text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {stats.tempoVerdict && (
+                      <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold ${stats.tempoVerdict.cls}`}>
+                        <Gauge size={12} />
+                        <span>{stats.tempoVerdict.label}</span>
+                        <span className="opacity-75 font-mono hidden sm:inline">
+                          (≤2: {stats.tempoVerdict.earlyAvg.toFixed(1)}% vs 5+: {stats.tempoVerdict.lateAvg.toFixed(1)}%)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'removal' && (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1 p-1 bg-slate-800/50 rounded-lg">
+                      {([['cu', 'C / U Removal'], ['all', 'All Rarities']] as const).map(([id, label]) => (
+                        <button
+                          key={id}
+                          onClick={() => setRemovalRarityMode(id)}
+                          className={`px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+                            removalRarityMode === id ? 'bg-indigo-600/80 text-white' : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+                      <Crosshair size={11} className="text-rose-400" /> Non-land removal spells sorted by Delta
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {/* Stats with Accordion */}
+              {/* Mechanics & Fixing tab */}
+              {activeTab === 'mechanics' ? (
+                <FormatBlueprintMechanics
+                  mechanics={stats.mechanicsAtlas.mechanics}
+                  fixingGroups={stats.mechanicsAtlas.fixingGroups}
+                  totalFixers={stats.mechanicsAtlas.totalFixers}
+                  globalMeanWR={globalMeanWR}
+                  isSealed={isSealed}
+                  resetKey={`${activeSet}-${activeFormat}`}
+                  onCardSelect={onCardSelect}
+                />
+              ) : (
+              /* Stats with Accordion */
               <div className="space-y-1">
+                {activeStats.length === 0 ? (
+                  <div className="p-6 rounded-xl border border-dashed border-slate-800 text-center text-xs text-slate-500">
+                    No cards match these filters.
+                  </div>
+                ) : (
+                <>
                 {/* Column Headers */}
                 <div className="flex items-center text-[9px] md:text-[10px] text-slate-500 font-bold uppercase tracking-wider px-3 py-1">
                   <span className="flex-1">
-                    Category
-                    {statsMode === 'top10' && <span className="text-emerald-400/70 ml-1">(Top 10)</span>}
-                    {statsMode === 'bottom10' && <span className="text-red-400/70 ml-1">(Bottom 10)</span>}
+                    {activeTab === 'cmc' ? 'Mana Value' : activeTab === 'removal' ? 'Color' : 'Category'}
+                    {(activeTab === 'rarity' || activeTab === 'color') && statsMode === 'top10' && <span className="text-emerald-400/70 ml-1">(Top 10)</span>}
+                    {(activeTab === 'rarity' || activeTab === 'color') && statsMode === 'bottom10' && <span className="text-red-400/70 ml-1">(Bottom 10)</span>}
                   </span>
+                  {activeTab === 'removal' && <span className="w-12 text-right hidden sm:block">CMC</span>}
+                  {activeTab === 'removal' && !isSealed && <span className="w-12 text-right hidden sm:block">ALSA</span>}
                   <span className="w-14 text-right">GIH</span>
                   <span className="w-14 text-right">Delta</span>
-                  <span className="w-16 text-right hidden md:block">Var</span>
+                  {activeTab !== 'removal' && <span className="w-16 text-right hidden md:block">Var</span>}
                   <span className="w-6"></span>
                 </div>
 
@@ -685,6 +928,8 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                     <div key={stat.key} className="relative">
                       {/* Main Row */}
                       <motion.button
+                        type="button"
+                        aria-expanded={isOpen}
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: idx * 0.05 }}
@@ -696,8 +941,35 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                         {/* Category */}
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                           <span className={stat.color}>{stat.icon}</span>
-                          <span className="text-sm font-semibold text-slate-200 truncate">{stat.label}</span>
+                          {stat.mobileLabel ? (
+                            <>
+                              <span className="text-sm font-semibold text-slate-200 sm:hidden">{stat.mobileLabel}</span>
+                              <span className="text-sm font-semibold text-slate-200 truncate hidden sm:inline">{stat.label}</span>
+                            </>
+                          ) : (
+                            <span className="text-sm font-semibold text-slate-200 truncate">{stat.label}</span>
+                          )}
+                          {stat.count != null && (
+                            <span className="text-[10px] font-mono text-slate-500 bg-slate-800/80 px-1.5 py-0.5 rounded shrink-0">
+                              {stat.count}
+                            </span>
+                          )}
                         </div>
+
+                        {activeTab === 'removal' && (
+                          <div className="w-12 text-right hidden sm:block">
+                            <span className="text-xs font-mono text-slate-400">
+                              {stat.avgCmc != null ? stat.avgCmc.toFixed(1) : '—'}
+                            </span>
+                          </div>
+                        )}
+                        {activeTab === 'removal' && !isSealed && (
+                          <div className="w-12 text-right hidden sm:block">
+                            <span className="text-xs font-mono text-slate-400">
+                              {stat.avgAlsa != null ? stat.avgAlsa.toFixed(1) : '—'}
+                            </span>
+                          </div>
+                        )}
 
                         {/* WR */}
                         <div className="w-14 text-right">
@@ -718,6 +990,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                         </div>
 
                         {/* Variance with visual indicator */}
+                        {activeTab !== 'removal' && (
                         <div className="w-16 text-right hidden md:flex items-center justify-end gap-1.5">
                           {stat.wr > 0 ? (
                             <Tooltip content={
@@ -749,6 +1022,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                             <span className="text-slate-600">—</span>
                           )}
                         </div>
+                        )}
 
                         {/* Expand Icon */}
                         <div className="w-6 flex justify-end">
@@ -774,18 +1048,47 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                             className="overflow-hidden"
                           >
                             <div className="px-2 py-3 ml-2 border-l-2 border-slate-700/50">
-                              {/* Desktop: 2 columns */}
-                              <div className="hidden md:grid md:grid-cols-2 gap-4">
-                                <CardList cards={stat.top10} type="top" />
-                                <CardList cards={stat.bottom10} type="bottom" />
-                              </div>
-                              {/* Mobile: Stacked with tabs */}
-                              <div className="md:hidden space-y-4">
-                                <CardList cards={stat.top10} type="top" />
-                                <div className="border-t border-slate-800 pt-4">
-                                  <CardList cards={stat.bottom10} type="bottom" />
+                              {activeTab === 'removal' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                                  {(stat.allCards ?? stat.top10).map((c, rIdx) => {
+                                    const cmc = metaByName[c.name]?.cmc;
+                                    const r = normalizeRarity(c.card.rarity);
+                                    return (
+                                      <button
+                                        key={c.name}
+                                        type="button"
+                                        onClick={() => onCardSelect?.(c.card)}
+                                        className={`w-full flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-lg ${getDeltaBg(c.delta)} hover:brightness-125 transition-all group`}
+                                      >
+                                        <span className="text-[10px] text-slate-600 font-mono w-4 shrink-0">{rIdx + 1}.</span>
+                                        <span className={`text-[9px] font-black px-1 rounded border shrink-0 ${RARITY_STYLES[r]}`}>{r}</span>
+                                        <span className="flex-1 text-xs font-medium text-slate-200 truncate text-left group-hover:text-white">{c.name}</span>
+                                        {cmc != null && <span className="text-[10px] font-mono text-slate-500 hidden sm:inline">{cmc}mv</span>}
+                                        {!isSealed && c.card.alsa != null && <span className="text-[10px] font-mono text-slate-500 hidden sm:inline">A{c.card.alsa.toFixed(1)}</span>}
+                                        <span className="text-[11px] font-bold tabular-nums text-slate-400 shrink-0">{c.wr.toFixed(1)}%</span>
+                                        <span className={`text-[11px] font-black tabular-nums min-w-[2.5rem] text-right shrink-0 ${getDeltaColor(c.delta)}`}>
+                                          {c.delta >= 0 ? '+' : ''}{c.delta.toFixed(1)}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
                                 </div>
-                              </div>
+                              ) : (
+                                <>
+                                  {/* Desktop: 2 columns */}
+                                  <div className="hidden md:grid md:grid-cols-2 gap-4">
+                                    <CardList cards={stat.top10} type="top" />
+                                    <CardList cards={stat.bottom10} type="bottom" />
+                                  </div>
+                                  {/* Mobile: Stacked with tabs */}
+                                  <div className="md:hidden space-y-4">
+                                    <CardList cards={stat.top10} type="top" />
+                                    <div className="border-t border-slate-800 pt-4">
+                                      <CardList cards={stat.bottom10} type="bottom" />
+                                    </div>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           </motion.div>
                         )}
@@ -793,7 +1096,10 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                     </div>
                   );
                 })}
+                </>
+                )}
               </div>
+              )}
 
               {/* Balance Gauges */}
               {stats.formatBalance.deckCount > 0 && (() => {

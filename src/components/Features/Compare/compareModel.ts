@@ -42,6 +42,11 @@ export interface CompareRow {
   /** Raw WR (%) for each side when comparing win rates (null in meta share mode). */
   rawA: number | null;
   rawB: number | null;
+  /** ALSA for each side in skill-level Draft comparisons (null in format axis or Sealed). */
+  alsaA: number | null;
+  alsaB: number | null;
+  /** alsaA - alsaB : negative means Side A drafts the card earlier than Side B. */
+  alsaShift: number | null;
   /** a - b (gauche - droite) : positif = la carte/l'archetype fait mieux en A. */
   shift: number;
   gamesA: number | null;
@@ -58,7 +63,7 @@ const PIVOT_SUFFIX: Record<string, string> = {
 };
 
 /** En dessous, l'ecart est trop bruite pour etre lu (min des deux cotes). */
-export const SMALL_SAMPLE = { cards: 500, archetypes: 1000 };
+export const SMALL_SAMPLE = { cards: 500, skillCards: 300, archetypes: 1000 };
 
 /** |shift| sous ce seuil : ecart neutre, affiche en gris. */
 export const NEUTRAL_SHIFT = 1;
@@ -133,6 +138,7 @@ export function buildRows(
   for (const item of data) {
     let a: number | null, b: number | null;
     let rawA: number | null = null, rawB: number | null = null;
+    let alsaA: number | null = null, alsaB: number | null = null;
     let gamesA: number | null = null, gamesB: number | null = null;
 
     if (s.axis === 'skill') {
@@ -142,6 +148,10 @@ export function buildRows(
       rawB = wrB;
       a = wrA !== null ? wrA - meanA : null;
       b = wrB !== null ? wrB - meanB : null;
+      alsaA = num(item[`card_alsa_${s.a}`]);
+      alsaB = num(item[`card_alsa_${s.b}`]);
+      gamesA = num(item[`img_count_${s.a}`]);
+      gamesB = num(item[`img_count_${s.b}`]);
     } else {
       const sa = PIVOT_SUFFIX[s.a], sb = PIVOT_SUFFIX[s.b];
       const prefix = isCards ? 'card' : 'arch';
@@ -162,7 +172,7 @@ export function buildRows(
     }
     if (a === null || b === null) continue;
 
-    const threshold = isCards ? SMALL_SAMPLE.cards : SMALL_SAMPLE.archetypes;
+    const threshold = s.axis === 'skill' ? SMALL_SAMPLE.skillCards : isCards ? SMALL_SAMPLE.cards : SMALL_SAMPLE.archetypes;
     const known = gamesA !== null && gamesB !== null;
     const id: string = isCards ? item.card_name : item.filter_context;
 
@@ -176,6 +186,8 @@ export function buildRows(
       rarity: isCards ? normalizeRarity(item.rarity) : null,
       a, b,
       rawA, rawB,
+      alsaA, alsaB,
+      alsaShift: alsaA !== null && alsaB !== null ? alsaA - alsaB : null,
       shift: a - b,
       gamesA, gamesB,
       smallSample: known && Math.min(gamesA!, gamesB!) < threshold,

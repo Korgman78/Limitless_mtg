@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Crosshair, Table2 } from 'lucide-react';
 import type { FormatComparisonProps } from '../../types';
 import { PLAYER_LEVEL_OPTIONS } from '../../constants';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -15,6 +15,7 @@ import { CompareFiltersBar, countActiveFilters } from './Compare/CompareFiltersB
 import { CompareSummary } from './Compare/CompareSummary';
 import { CompareTable } from './Compare/CompareTable';
 import { CompareDetailSheet } from './Compare/CompareDetailSheet';
+import { SkillQuadrant } from './Compare/SkillQuadrant';
 
 /** Reglages persistes : chaque axe garde sa propre paire A/B. */
 interface StoredSettings {
@@ -64,6 +65,12 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [detail, setDetail] = useState<CompareRow | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [skillView, setSkillView] = useState<'table' | 'quadrant'>('table');
+  const isSkillDraft = isSkill && !st.skillFormat.toLowerCase().includes('sealed');
+
+  useEffect(() => {
+    if (!isSkillDraft && skillView === 'quadrant') setSkillView('table');
+  }, [isSkillDraft, skillView]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -145,12 +152,13 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
     [data, samplesQuery.data, settings.axis, settings.subject, settings.a, settings.b, settings.metric],
   );
   const { visible, hiddenSmall } = useMemo(
-    () => filterRows(allRows, { ...filters, search: debouncedSearch, hideSmallSamples: !isSkill && filters.hideSmallSamples }),
-    [allRows, filters, debouncedSearch, isSkill],
+    () => filterRows(allRows, { ...filters, search: debouncedSearch }),
+    [allRows, filters, debouncedSearch],
   );
-  // Pas de taille d'echantillon par niveau de joueur : un tri par parties retombe sur le shift.
-  const effectiveSort: SortKey = isSkill && sortKey === 'games' ? 'shift' : sortKey;
+  const effectiveSort: SortKey = sortKey;
   const sorted = useMemo(() => sortRows(visible, effectiveSort, sortDir), [visible, effectiveSort, sortDir]);
+  const hasQuadrantData = isSkillDraft && visible.some(r => r.alsaShift !== null);
+  const showQuadrant = skillView === 'quadrant' && hasQuadrantData;
   const domain = useMemo(
     () => axisDomain(visible, settings),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,7 +183,7 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
       filters={filters}
       onChange={patchFilters}
       isCards={isCards}
-      showSampleToggle={!isSkill}
+      showSampleToggle={true}
       hiddenSmall={hiddenSmall}
       stacked={stacked}
     />
@@ -217,9 +225,38 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
   } else {
     body = (
       <>
-        {!filters.search && <CompareSummary rows={sorted} sideA={sideText(settings.a)} sideB={sideText(settings.b)} onSelect={selectRow} />}
-        <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
+        {hasQuadrantData && (
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setSkillView('table')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  !showQuadrant ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Table2 size={13} /> Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setSkillView('quadrant')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  showQuadrant ? 'bg-cyan-600 text-white shadow-sm shadow-cyan-500/25' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Crosshair size={13} /> Skill Quadrant
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              {showQuadrant ? 'ALSA pick discipline vs baseline-adjusted WR' : `${sorted.length} cards`}
+            </span>
+          </div>
+        )}
+        {!filters.search && !showQuadrant && <CompareSummary rows={sorted} sideA={sideText(settings.a)} sideB={sideText(settings.b)} onSelect={selectRow} />}
+        {(!hasQuadrantData || !showQuadrant) && (
+        <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-500 flex-wrap">
           <span>{sorted.length} {isCards ? 'cards' : 'archetypes'}</span>
+          {!showQuadrant && (
           <label className="flex items-center gap-1.5 md:hidden">
             Sort
             <select
@@ -230,21 +267,27 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
               <option value="shift:desc">Better {sideText(settings.a)}</option>
               <option value="shift:asc">Better {sideText(settings.b)}</option>
               <option value="a:desc">Best {isSkill ? `${levelLabel(settings.a)} players` : formatLabel(settings.a)}</option>
-              {!isSkill && <option value="games:desc">Most played</option>}
+              <option value="games:desc">Most played</option>
               <option value="name:asc">Name</option>
             </select>
           </label>
+          )}
         </div>
-        <CompareTable
-          rows={sorted}
-          settings={settings}
-          domain={domain}
-          sortKey={effectiveSort}
-          sortDir={sortDir}
-          onSort={handleSort}
-          onSelect={selectRow}
-          showGames={!isSkill}
-        />
+        )}
+        {showQuadrant ? (
+          <SkillQuadrant rows={sorted} settings={settings} onSelect={selectRow} />
+        ) : (
+          <CompareTable
+            rows={sorted}
+            settings={settings}
+            domain={domain}
+            sortKey={effectiveSort}
+            sortDir={sortDir}
+            onSort={handleSort}
+            onSelect={selectRow}
+            showGames={true}
+          />
+        )}
       </>
     );
   }

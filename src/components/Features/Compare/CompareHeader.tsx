@@ -104,12 +104,6 @@ const QUICK_PRESETS: QuickPreset[] = [
     matches: (s) => s.axis === 'format' && s.a === 'ArenaDirect_Sealed' && s.b === 'PremierDraft',
   },
   {
-    id: 'sealed-draft',
-    label: 'Sealed vs Draft',
-    patch: { axis: 'format', a: 'Sealed', b: 'PremierDraft' },
-    matches: (s) => s.axis === 'format' && s.a === 'Sealed' && s.b === 'PremierDraft',
-  },
-  {
     id: 'skill-testers',
     label: 'Skill-Testers (Top vs Global)',
     patch: { axis: 'skill', a: 'top', b: 'global' },
@@ -298,7 +292,7 @@ export const CompareHeader: React.FC<CompareHeaderProps> = ({
               "Values are measured against each format's average win rate, so a format that is easier overall doesn't make every card look better. "}
             {isSkill &&
               "Better players win more with almost every card, so each level is measured against its own average: with the better players on the left, a positive shift means the card rewards skill more than usual. "}
-            {!isSkill && 'Rows with too few games in either format are hidden by default: their shift is mostly noise.'}
+            {'Rows with too few games on either side are hidden by default: their shift is mostly noise.'}
           </p>
         )}
       </div>

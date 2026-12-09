@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Link2, Trophy, Users, HelpCircle, ArrowRight, Sparkles, ArrowLeftRight,
-  ChevronRight, LayoutList, GalleryHorizontalEnd, Blocks, Anchor,
+  ChevronRight, LayoutList, GalleryHorizontalEnd, Blocks, Anchor, Package,
 } from 'lucide-react';
 import type { Card } from '../../types';
 import { RARITY_STYLES } from '../../constants';
@@ -24,6 +24,7 @@ import {
   useTopFormatSynergies,
   type CardSynergy,
 } from '../../queries/useCardSynergies';
+import { SynergyPackagesView } from './SynergyPackagesView';
 
 interface CardSynergiesOverlayProps {
   cards: Card[];
@@ -36,8 +37,8 @@ interface CardSynergiesOverlayProps {
 type MobileTab = 'lift' | 'played';
 /** Densité des listes (desktop only) : lignes compactes ou galerie de cartes. */
 type ListLayout = 'rows' | 'gallery';
-/** Objet du classement : les paires, ou les cartes agrégées sur leurs paires. */
-type TopView = 'pairs' | 'cards';
+/** Objet du classement : les paires, les cartes, ou les micro-packages (3-5 cartes). */
+type TopView = 'pairs' | 'cards' | 'packages';
 /** Le filtre couleur porte sur une carte de la paire, ou sur les deux. */
 type ColorScope = 'any' | 'both';
 
@@ -167,17 +168,18 @@ const ColorFilter: React.FC<{
   </div>
 );
 
-/** Bascule paires / cartes. */
+/** Bascule paires / cartes / packages. */
 const TopViewToggle: React.FC<{ value: TopView; onChange: (v: TopView) => void }> = ({ value, onChange }) => (
   <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-900/60 border border-slate-800 w-fit">
     {([
       { id: 'pairs' as TopView, label: 'Pairs', Icon: Link2 },
       { id: 'cards' as TopView, label: 'Cards', Icon: Blocks },
+      { id: 'packages' as TopView, label: 'Packages', Icon: Package },
     ]).map(({ id, label, Icon }) => (
       <button
         key={id}
         onClick={() => { haptics.light(); onChange(id); }}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${
+        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${
           value === id ? 'bg-slate-700/80 text-white shadow-sm' : 'text-slate-500 hover:text-slate-300'
         }`}
       >
@@ -456,12 +458,12 @@ export const CardSynergiesOverlay: React.FC<CardSynergiesOverlayProps> = ({
     activeSet
   );
 
-  // Le classement par carte a besoin de TOUTES les paires : chargé seulement
-  // quand l'onglet Cards est ouvert (même cache que Draft Practice).
-  const { data: pairMap, isLoading: pairMapLoading } = useFormatSynergies(
+  // Le classement par carte et les packages ont besoin de TOUTES les paires :
+  // chargé seulement quand l'onglet Cards ou Packages est ouvert (même cache).
+  const { data: pairMap, isLoading: pairMapLoading, isError: pairMapError } = useFormatSynergies(
     activeSet,
     activeFormat,
-    mode === 'global' && topView === 'cards',
+    mode === 'global' && (topView === 'cards' || topView === 'packages'),
     'lift_score'
   );
 
@@ -690,8 +692,8 @@ export const CardSynergiesOverlay: React.FC<CardSynergiesOverlayProps> = ({
         </p>
       </div>
 
-      {/* Mobile tab switch (listes seulement) */}
-      {mode !== 'pair' && (
+      {/* Mobile tab switch (listes seulement — masqué en mode Pair et Packages) */}
+      {mode !== 'pair' && !(mode === 'global' && topView === 'packages') && (
         <div className="md:hidden flex items-center gap-1 p-2 border-b border-slate-800 bg-slate-900/40">
           <button
             onClick={() => { haptics.light(); setMobileTab('lift'); }}
@@ -931,10 +933,30 @@ export const CardSynergiesOverlay: React.FC<CardSynergiesOverlayProps> = ({
                 showScope={topView === 'pairs'}
               />
             </div>
-            <LayoutToggle value={listLayout} onChange={setListLayout} />
+            {topView !== 'packages' && <LayoutToggle value={listLayout} onChange={setListLayout} />}
           </div>
 
-          {topView === 'pairs' ? (
+          {topView === 'packages' ? (
+            <SynergyPackagesView
+              pairMap={pairMap}
+              loading={pairMapLoading}
+              isError={pairMapError}
+              cards={cards}
+              colorFilters={colorFilters}
+              isSealed={activeFormat.toLowerCase().includes('sealed')}
+              onSelectCard={(name) => {
+                haptics.light();
+                const resolved = resolveCard(name);
+                if (resolved) {
+                  setInputA(resolved.name);
+                  setInputB('');
+                } else {
+                  setInputA(name);
+                  setInputB('');
+                }
+              }}
+            />
+          ) : topView === 'pairs' ? (
             <div className="grid md:grid-cols-2 gap-4 md:gap-6">
               <div className={liftVisible ? '' : 'hidden md:block'}>
                 <ColumnHeader
