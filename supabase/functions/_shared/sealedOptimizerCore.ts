@@ -376,7 +376,7 @@ const getMainColorSetsForProfile = (profile: SearchProfile): string[][] => {
 // â”€â”€â”€ Parsing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const parsePoolText = (text: string): { name: string; qty: number }[] => {
-  const cards: { name: string; qty: number }[] = [];
+  const byName = new Map<string, number>();
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || /^(Deck|Sideboard)$/i.test(line)) continue;
@@ -385,9 +385,9 @@ export const parsePoolText = (text: string): { name: string; qty: number }[] => 
     const qty = Number(match[1]);
     const name = match[2].trim();
     if (!qty || !name || BASIC_LAND_NAMES.has(name)) continue;
-    cards.push({ name, qty });
+    byName.set(name, (byName.get(name) || 0) + qty);
   }
-  return cards;
+  return [...byName.entries()].map(([name, qty]) => ({ name, qty }));
 };
 
 // â”€â”€â”€ Mana symbol helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -480,7 +480,7 @@ const hasOffColorTransformCost = (
   if (!oracle.includes("transform")) return false;
   const allowed = new Set(mainColors);
   if (splashColor) allowed.add(splashColor);
-  for (const m of oracle.matchAll(/pay\s+(\{[^}]+\})/gi)) {
+  for (const m of oracle.matchAll(/pay\s+((?:\{[^}]+\})+)/gi)) {
     for (const symbol of extractManaSymbols((m[1] || "").toUpperCase())) {
       if (!canPaySymbolWithColors(symbol, allowed)) return true;
     }
@@ -490,25 +490,36 @@ const hasOffColorTransformCost = (
 
 // â”€â”€â”€ Splash discipline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-const isPremiumSplashCard = (card: PoolCard, splashColor: string): boolean => {
+const isPremiumSplashCard = (
+  card: PoolCard,
+  splashColor: string,
+  formatMean = 55,
+): boolean => {
   if (countColorSymbolsIncludingHybrid(card.cost, splashColor) !== 1) return false;
   if (card.cmc < 3) return false;
   if (card.isRemoval && card.cmc >= 3) return true;
-  if (card.wr >= 58 && card.cmc >= 3) return true;
-  if (card.wr >= 57 && card.cmc >= 4) return true;
-  return card.rarity === "rare" || card.rarity === "mythic";
+  if (card.wr >= formatMean + 3 && card.cmc >= 3) return true;
+  if (card.wr >= formatMean + 2 && card.cmc >= 4) return true;
+  return (card.rarity === "rare" || card.rarity === "mythic") && card.wr >= formatMean + 1;
 };
 
 const cardMatchesColors = (
-  card: PoolCard, cardColors: string[], mainColors: string[], splashColor: string | null,
+  card: PoolCard,
+  cardColors: string[],
+  mainColors: string[],
+  splashColor: string | null,
+  formatMean = 55,
 ): boolean => {
   if (!isCastableWithColors(card.cost, cardColors, mainColors, splashColor)) return false;
   if (hasOffColorTransformCost(card, mainColors, splashColor)) return false;
   if (!splashColor) return true;
-  const mainSet = new Set(mainColors);
-  const usesOffColor = cardColors.some((c) => !mainSet.has(c));
-  if (!usesOffColor) return true;
-  return isPremiumSplashCard(card, splashColor);
+  const allColors = [...mainColors, splashColor];
+  const symbols = extractManaSymbols(card.cost);
+  const requiresSplash = symbols.length > 0
+    ? countRequiredColorPipsForDeck(card.cost, splashColor, allColors) > 0
+    : cardColors.some((c) => !mainColors.includes(c));
+  if (!requiresSplash) return true;
+  return isPremiumSplashCard(card, splashColor, formatMean);
 };
 
 // â”€â”€â”€ Pool card enrichment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -551,9 +562,14 @@ export const buildPoolCards = (
 // â”€â”€â”€ Filter eligible cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const filterEligibleCards = (
-  pool: PoolCard[], mainColors: string[], splashColor: string | null,
+  pool: PoolCard[],
+  mainColors: string[],
+  splashColor: string | null,
+  formatMean = 55,
 ): PoolCard[] =>
-  pool.filter((card) => cardMatchesColors(card, extractColors(card.colors), mainColors, splashColor));
+  pool.filter((card) =>
+    cardMatchesColors(card, extractColors(card.colors), mainColors, splashColor, formatMean)
+  );
 
 // â”€â”€â”€ Synergy â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -713,6 +729,14 @@ const estimateSourcesFromDeck = (
   return sources;
 };
 
+const isFetchLand = (name: string, pc?: PoolCard): boolean => {
+  if (/evolving wilds|terramorphic expanse|fabled passage/i.test(name)) return true;
+  if (!pc || !isLandType(pc.type)) return false;
+  if (!pc.supportTags.includes("land_search")) return false;
+  const produced = extractColors(pc.producedColours || "");
+  return produced.length === 0 || produced.length >= 5;
+};
+
 const computeSourcesFromLands = (
   lands: DeckCard[], cards: DeckCard[], poolMap: Map<string, PoolCard>,
   mainColors: string[], splashColor: string | null,
@@ -726,12 +750,11 @@ const computeSourcesFromLands = (
     if (basicColor && allColors.includes(basicColor)) {
       sources[basicColor] += land.qty;
     } else {
-      const isFetch = /evolving wilds|terramorphic expanse|fabled passage/i.test(land.name);
-      if (isFetch) {
+      const pc = poolMap.get(land.name);
+      if (isFetchLand(land.name, pc)) {
         for (const c of allColors) sources[c] += land.qty;
         continue;
       }
-      const pc = poolMap.get(land.name);
       if (!pc) continue;
       for (const c of extractColors(pc.producedColours || pc.colors || ""))
         if (allColors.includes(c)) sources[c] += land.qty;
@@ -1267,15 +1290,6 @@ const buildSupportContext = (cards: PoolCard[]): SupportContext => {
       supportTagCounts.set(tag, (supportTagCounts.get(tag) || 0) + qty);
     }
 
-    if (!typeLine.includes("Creature")) continue;
-    creatureCount += qty;
-    for (const t of extractCreatureSubtypes(typeLine)) {
-      typeSupport.set(t, (typeSupport.get(t) || 0) + qty);
-    }
-    if ((pc.oracleText || "").toLowerCase().includes("changeling")) {
-      changelingSupport += qty;
-    }
-
     const tokenTags = pc.tokenSupportTags || [];
     const tokenCountPerCopy = Math.max(0, pc.tokenSupportCount || 0);
     if (!pc.isCreature && tokenTags.length > 0 && tokenCountPerCopy > 0) {
@@ -1284,6 +1298,15 @@ const buildSupportContext = (cards: PoolCard[]): SupportContext => {
       for (const tag of tokenTags) {
         typeSupport.set(tag, (typeSupport.get(tag) || 0) + supportQty);
       }
+    }
+
+    if (!typeLine.includes("Creature")) continue;
+    creatureCount += qty;
+    for (const t of extractCreatureSubtypes(typeLine)) {
+      typeSupport.set(t, (typeSupport.get(t) || 0) + qty);
+    }
+    if ((pc.oracleText || "").toLowerCase().includes("changeling")) {
+      changelingSupport += qty;
     }
   }
 
@@ -1795,10 +1818,13 @@ export const calculateDeckScore = (
   scoreWeights: ScoreWeights = DEFAULT_SCORE_WEIGHTS,
   formatMean = 55,
   curveComponentScales?: Partial<CurveComponentScales> | null,
+  precomputedPoolMap?: Map<string, PoolCard>,
 ): { score: number; breakdown: ScoreBreakdown; stats: DeckStats } => {
   const curveScales = sanitizeCurveComponentScales(curveComponentScales);
-  const poolMap = new Map<string, PoolCard>();
-  for (const pc of pool) poolMap.set(pc.name, pc);
+  const poolMap = precomputedPoolMap ?? new Map<string, PoolCard>();
+  if (!precomputedPoolMap) {
+    for (const pc of pool) poolMap.set(pc.name, pc);
+  }
 
   const expanded: PoolCard[] = [];
   for (const dc of cards) {
@@ -2026,6 +2052,13 @@ export const scoreDeckWithResolvedLands = (
     initial.breakdown.curveScore,
     scoreWeights,
   );
+  const actualAxisContrib = computeAxisWeightedContributions(
+    initial.breakdown.wrNormalized,
+    initial.breakdown.synergyNormalized,
+    actualConsistency,
+    initial.breakdown.curveScore,
+    scoreWeights,
+  );
   const score = baseScore;
 
   return {
@@ -2034,6 +2067,7 @@ export const scoreDeckWithResolvedLands = (
     stats: initial.stats,
     breakdown: {
       ...initial.breakdown,
+      ...actualAxisContrib,
       manaPenalty: actualManaPenalty,
       consistencyScore: actualConsistency,
       qualityScore: baseScore,
@@ -2101,6 +2135,13 @@ export const scoreDeckWithProvidedLands = (
     initial.breakdown.curveScore,
     scoreWeights,
   );
+  const actualAxisContrib = computeAxisWeightedContributions(
+    initial.breakdown.wrNormalized,
+    initial.breakdown.synergyNormalized,
+    actualConsistency,
+    initial.breakdown.curveScore,
+    scoreWeights,
+  );
   const score = baseScore;
 
   return {
@@ -2109,6 +2150,7 @@ export const scoreDeckWithProvidedLands = (
     stats: initial.stats,
     breakdown: {
       ...initial.breakdown,
+      ...actualAxisContrib,
       manaPenalty: actualManaPenalty,
       consistencyScore: actualConsistency,
       qualityScore: baseScore,
@@ -2326,6 +2368,7 @@ export const hillClimbOptimize = (
       scoreWeights,
       formatMean,
       curveComponentScales,
+      eligibleMap,
     );
   };
 
@@ -2658,7 +2701,7 @@ export const determineLands = (
     .map((pc) => {
       const allProduced = extractColors(pc.producedColours || pc.colors || "");
       const produced = allProduced.filter((c) => allColors.includes(c));
-      const isFetch = /evolving wilds|terramorphic expanse|fabled passage/i.test(pc.name);
+      const isFetch = isFetchLand(pc.name, pc);
       const hasSplashColor = !!effectiveSplash && produced.includes(effectiveSplash);
       return { pc, produced, isFetch, hasSplashColor, colorCount: new Set(produced).size };
     })
@@ -2672,7 +2715,10 @@ export const determineLands = (
     });
 
   const selectedUtility: typeof utilityCandidates = [];
-  const remaining = [...utilityCandidates];
+  const remaining = utilityCandidates.flatMap((cand) => {
+    const copies = Math.max(1, Math.trunc(cand.pc.qty || 1));
+    return Array.from({ length: copies }, () => cand);
+  });
   const utilityLandSources: Record<string, number> = {};
   for (const c of allColors) utilityLandSources[c] = 0;
 
@@ -2854,7 +2900,11 @@ export const determineLands = (
   }
 
   const lands: DeckCard[] = [];
-  for (const { pc } of selectedUtility) lands.push({ name: pc.name, qty: 1 });
+  const utilityQtyByName = new Map<string, number>();
+  for (const { pc } of selectedUtility) {
+    utilityQtyByName.set(pc.name, (utilityQtyByName.get(pc.name) || 0) + 1);
+  }
+  for (const [name, qty] of utilityQtyByName.entries()) lands.push({ name, qty });
   for (const c of allColors) {
     const qty = basicsByColor[c] || 0;
     if (COLOR_TO_BASIC[c] && qty > 0) lands.push({ name: COLOR_TO_BASIC[c], qty });
@@ -3024,7 +3074,7 @@ export const optimizePool = (
 
   const mainColorSets = getMainColorSetsForProfile(activeSearchProfile);
   const preRankSupport = (mainColors: string[]): { mainColors: string[]; support: number } => {
-    const eligible = filterEligibleCards(poolCards, mainColors, null).filter((pc) => !isLandType(pc.type));
+    const eligible = filterEligibleCards(poolCards, mainColors, null, formatMean).filter((pc) => !isLandType(pc.type));
     if (eligible.length === 0) return { mainColors, support: -9999 };
     const supportCtx = buildSupportContext(eligible);
 
@@ -3097,8 +3147,9 @@ export const optimizePool = (
     }
     const pairCode = mainColors.join("");
     const skeleton = findBestSkeleton(mainColors.join(""), skeletons);
-    const eligible = filterEligibleCards(poolCards, mainColors, null).filter((pc) => !isLandType(pc.type));
-    if (eligible.length < DEFAULT_SPELL_SLOTS * 0.6) {
+    const eligible = filterEligibleCards(poolCards, mainColors, null, formatMean).filter((pc) => !isLandType(pc.type));
+    const eligibleQty = eligible.reduce((sum, pc) => sum + Math.max(1, pc.qty || 1), 0);
+    if (eligibleQty < DEFAULT_SPELL_SLOTS * 0.6) {
       if (debug) {
         debugPairDiagnostics.push({
           stage: "main_eval",
@@ -3189,12 +3240,20 @@ export const optimizePool = (
     if (budgetExhausted) break;
   }
 
-  // Try splash for top base pairs
+  // Try splash for top distinct base pairs (deduped by mainColors so duplicate
+  // HC attempts for the same pair do not waste splash search budget).
   acceptedMainResults.sort((a, b) => b.score - a.score);
   // Les bases tricolores ajoutees via SEARCH_TUNING.extraTrios ne sont pas splashees
   // (4 couleurs) ; le profil greedy garde son comportement d'origine.
+  const seenSplashBases = new Set<string>();
   const topPairs = acceptedMainResults
     .filter((r) => activeSearchProfile === "power_greedy_splash" || r.mainColors.length <= 2)
+    .filter((r) => {
+      const key = r.mainColors.join("");
+      if (seenSplashBases.has(key)) return false;
+      seenSplashBases.add(key);
+      return true;
+    })
     .slice(0, MAX_SPLASH_BASES);
   if (debug) {
     const topSet = new Set(topPairs.map((r) => r.mainColors.join("")));
@@ -3238,9 +3297,10 @@ export const optimizePool = (
         break;
       }
       if (base.mainColors.includes(splash)) continue;
-      const eligible = filterEligibleCards(poolCards, base.mainColors, splash).filter((pc) => !isLandType(pc.type));
+      const eligible = filterEligibleCards(poolCards, base.mainColors, splash, formatMean).filter((pc) => !isLandType(pc.type));
+      const eligibleQty = eligible.reduce((sum, pc) => sum + Math.max(1, pc.qty || 1), 0);
       const splashCode = base.mainColors.join("") + splash.toLowerCase();
-      if (eligible.length < DEFAULT_SPELL_SLOTS * 0.6) {
+      if (eligibleQty < DEFAULT_SPELL_SLOTS * 0.6) {
         if (debug) {
           debugPairDiagnostics.push({
             stage: "splash_eval",
@@ -3420,12 +3480,26 @@ export const optimizePool = (
       r.breakdown.curveScore,
       scoreWeights,
     );
+    const rescoredAxisContrib = computeAxisWeightedContributions(
+      r.breakdown.wrNormalized,
+      r.breakdown.synergyNormalized,
+      consistencyScore,
+      r.breakdown.curveScore,
+      scoreWeights,
+    );
     const score = baseScore;
     return {
       ...r,
       lands,
       score,
-      breakdown: { ...r.breakdown, manaPenalty, consistencyScore, qualityScore: baseScore, totalAdjustment: 0 },
+      breakdown: {
+        ...r.breakdown,
+        ...rescoredAxisContrib,
+        manaPenalty,
+        consistencyScore,
+        qualityScore: baseScore,
+        totalAdjustment: 0,
+      },
       manaDebug,
     };
   });
@@ -3509,7 +3583,7 @@ export const optimizePool = (
       ? [...cand.mainColors, initialSplash].join("")
       : cand.mainColors.join("");
     const initialSkeleton = findBestSkeleton(initialTrioCode, skeletons) || findBestSkeleton(cand.mainColors.join(""), skeletons);
-    const scoringEligible = filterEligibleCards(poolCards, cand.mainColors, initialSplash)
+    const scoringEligible = filterEligibleCards(poolCards, cand.mainColors, initialSplash, formatMean)
       .filter((pc) => !isLandType(pc.type));
     const currentLight = calculateDeckScore(
       cand.deck,
@@ -3526,7 +3600,7 @@ export const optimizePool = (
     const deckQty = new Map<string, number>();
     for (const dc of cand.deck) deckQty.set(dc.name, (deckQty.get(dc.name) || 0) + dc.qty);
 
-    const candidatePool = filterEligibleCards(poolCards, cand.mainColors, initialSplash)
+    const candidatePool = filterEligibleCards(poolCards, cand.mainColors, initialSplash, formatMean)
       .filter((pc) => !isLandType(pc.type))
       .filter((pc) => isInColorPlan(pc, cand.mainColors, initialSplash));
     if (candidatePool.length === 0) return cand;
@@ -3581,7 +3655,7 @@ export const optimizePool = (
           ? [...cand.mainColors, trialSplash].join("")
           : cand.mainColors.join("");
         const trialSkeleton = findBestSkeleton(trioCode, skeletons) || findBestSkeleton(cand.mainColors.join(""), skeletons);
-        const trialEligible = filterEligibleCards(poolCards, cand.mainColors, trialSplash).filter((pc) => !isLandType(pc.type));
+        const trialEligible = filterEligibleCards(poolCards, cand.mainColors, trialSplash, formatMean).filter((pc) => !isLandType(pc.type));
         const trialLight = calculateDeckScore(
           newDeck,
           trialEligible,

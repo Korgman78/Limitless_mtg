@@ -120,13 +120,15 @@ const resolveCardMetaWithSplitFallback = async (
     (name) => !canonicalByInputName[name],
   );
   if (missingNames.length > 0) {
+    const escapeLike = (value: string) =>
+      value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
     const resolvedRows = await Promise.all(
       missingNames.map(async (inputName) => {
         const { data, error } = await supabase
           .from("card_list")
           .select(selectCols)
           .eq("set_code", setCode)
-          .ilike("card_name", `${inputName} //%`)
+          .ilike("card_name", `${escapeLike(inputName)} //%`)
           .limit(1);
         if (error) throw error;
         return {
@@ -268,14 +270,20 @@ const buildAnalysis = async (
 
   const { data: avgRows, error: avgError } = await supabase
     .from("archetype_stats")
-    .select("archetype_name,win_rate")
+    .select("archetype_name,colors,win_rate")
     .eq("set_code", setCode)
-    .eq("format", format)
-    .in("archetype_name", [matchedSkeleton.archetype_name, "All Decks"]);
+    .eq("format", format);
   if (avgError) throw avgError;
+  const normalizeColorKey = (raw: string | null | undefined) =>
+    (raw || "").replace(/[^WUBRG]/gi, "").toUpperCase().split("").sort().join("");
+  const targetColorKey = normalizeColorKey(matchedSkeleton.archetype_name);
   const archetypeAvgWr =
     (avgRows || []).find(
-      (r) => r.archetype_name === matchedSkeleton.archetype_name,
+      (r) =>
+        r.archetype_name === matchedSkeleton.archetype_name ||
+        (targetColorKey.length > 0 &&
+          !(r.colors || "").includes("Splash") &&
+          normalizeColorKey(r.colors) === targetColorKey),
     )?.win_rate ?? null;
   const globalAvgWr =
     (avgRows || []).find((r) => r.archetype_name === "All Decks")?.win_rate ??
@@ -449,15 +457,7 @@ Deno.serve(async (req) => {
     });
 
     return json(500, {
-      error: message,
-      details: {
-        name: typeof err?.name === "string" ? err.name : typeof error,
-        code: err?.code ?? null,
-        stack: typeof err?.stack === "string" ? err.stack : null,
-        details: err?.details ?? null,
-        hint: err?.hint ?? null,
-        raw,
-      },
+      error: "Deck analysis failed. Please try again later.",
     });
   }
 });

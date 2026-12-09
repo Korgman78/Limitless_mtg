@@ -51,7 +51,7 @@ TARGET_FORMAT = "ArenaDirect_Sealed"
 DEFAULT_THRESHOLD = 0.88
 MIN_GIH_GAMES = 200
 AXES = ["wrNormalized", "synergyNormalized", "consistencyScore", "curveScore"]
-PROD_WEIGHTS = {"wrNormalized": 2.0, "synergyNormalized": 1.0, "consistencyScore": 1.3, "curveScore": 1.0}
+PROD_WEIGHTS = {"wrNormalized": 2.0, "synergyNormalized": 1.0, "consistencyScore": 1.3, "curveScore": 0.75}
 
 load_dotenv(REPO_ROOT / ".env")
 SUPABASE_URL = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")

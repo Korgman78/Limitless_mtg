@@ -205,7 +205,8 @@ export const landPoolCard = (name, qty, meta) => ({
   producedColours: meta?.produced_colours || BASIC_TO_COLOR[name] || null,
   oracleText: meta?.oracle_text || null,
   dependencyTags: [], dependencyMinSupport: null, dependencyScope: null,
-  tokenSupportTags: [], tokenSupportCount: 0, supportTags: [],
+  tokenSupportTags: [], tokenSupportCount: 0,
+  supportTags: (meta?.support_tags || []).map((t) => (t || "").toLowerCase().trim()).filter(Boolean),
 });
 
 const extractCostDemand = (cost) => {
@@ -234,8 +235,25 @@ export const deriveDeckColorPlan = (cards, poolCards, landsProvided) => {
       for (const c of String(pc.colors || "").toUpperCase()) if (MANA_COLORS.includes(c)) spellDemand[c] += 0.5 * dc.qty;
     }
   }
+  const basicDemand = Object.fromEntries(MANA_COLORS.map((c) => [c, 0]));
   for (const land of landsProvided) {
-    if (BASICS.has(land.name)) landDemand[BASIC_TO_COLOR[land.name]] += land.qty;
+    if (BASICS.has(land.name)) {
+      const c = BASIC_TO_COLOR[land.name];
+      landDemand[c] += land.qty;
+      basicDemand[c] += land.qty;
+    }
+  }
+  for (const land of landsProvided) {
+    if (BASICS.has(land.name)) continue;
+    const pc = poolMap.get(land.name);
+    const produced = [...new Set([...String(pc?.producedColours || pc?.colors || "").toUpperCase()].filter((c) => MANA_COLORS.includes(c)))];
+    if (produced.length >= 1 && produced.length <= 3) {
+      for (const c of produced) {
+        if ((basicDemand[c] || 0) === 0 && (spellDemand[c] || 0) > 0) {
+          landDemand[c] += land.qty / produced.length;
+        }
+      }
+    }
   }
   const useLandPlan = Object.values(landDemand).some((v) => v > 0);
   const source = useLandPlan ? landDemand : spellDemand;
@@ -273,7 +291,7 @@ export const scoreProvidedDeck = (core, ctx, counts, weights, pairMap, colorPlan
   const cards = poolCards.map((pc) => ({ name: pc.name, qty: pc.qty }));
   const scoringPool = [...poolCards];
   for (const l of lands) if (!scoringPool.some((p) => p.name === l.name)) scoringPool.push(landPoolCard(l.name, l.qty, ctx.metaMap.get(l.name)));
-  const plan = colorPlan || deriveDeckColorPlan(cards, poolCards, lands);
+  const plan = colorPlan || deriveDeckColorPlan(cards, scoringPool, lands);
   const skeleton = findBestSkeletonForPlan(ctx.skeletons, plan.mainColors);
   const scored = core.scoreDeckWithProvidedLands(
     cards, scoringPool, pairMap, plan.mainColors, plan.splashColor, skeleton, lands, weights, ctx.primaryMean, null,

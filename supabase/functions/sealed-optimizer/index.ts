@@ -572,6 +572,9 @@ const deriveDeckColorPlan = (
     }
   }
 
+  const basicDemand: Record<string, number> = {};
+  for (const c of MANA_COLORS) basicDemand[c] = 0;
+
   for (const land of landsProvided) {
     if (BASIC_LANDS.has(land.name)) {
       const basicColor =
@@ -585,6 +588,21 @@ const deriveDeckColorPlan = (
                 ? "R"
                 : "G";
       landDemand[basicColor] += land.qty;
+      basicDemand[basicColor] += land.qty;
+    }
+  }
+  // Non-basic dual/tri lands only backfill colors with 0 basics (and >= 1 spell),
+  // so splashes funded purely by duals are detected without perturbing basic splits.
+  for (const land of landsProvided) {
+    if (BASIC_LANDS.has(land.name)) continue;
+    const pc = poolMap.get(land.name);
+    const produced = [...new Set(extractTextColors(pc?.producedColours || pc?.colors || ""))];
+    if (produced.length >= 1 && produced.length <= 3) {
+      for (const c of produced) {
+        if ((basicDemand[c] || 0) === 0 && (spellDemand[c] || 0) > 0) {
+          landDemand[c] += land.qty / produced.length;
+        }
+      }
     }
   }
 
@@ -639,7 +657,7 @@ const buildProvidedLandPoolCard = (
     dependencyScope: null,
     tokenSupportTags: [],
     tokenSupportCount: 0,
-    supportTags: [],
+    supportTags: (meta?.support_tags || []).map((t) => (t || "").toLowerCase().trim()).filter(Boolean),
   };
 };
 
@@ -1228,7 +1246,7 @@ const scoreCustomDeck = async (
   const scoringPool = [...scoringPoolMap.values()];
 
   const weights = sanitizeScoreWeights(scoreWeights);
-  const plan = deriveDeckColorPlan(cards, poolCards, providedLands);
+  const plan = deriveDeckColorPlan(cards, scoringPool, providedLands);
   const skeleton = findBestSkeletonForPlan(context.skeletons, plan.mainColors);
   const scored = scoreDeckWithProvidedLands(
     cards,
@@ -1729,8 +1747,11 @@ const reconcileParentJob = async (
     shards = await listShardJobs(supabase, parentJob.id);
   }
 
+  const total = shards.length;
+  const minSuccessfulShards = total >= 3 ? Math.ceil(total * 0.6) : total;
   const failed = shards.filter((s) => s.status === "failed");
-  if (failed.length > 0) {
+  const maxPossibleSuccess = total - failed.length;
+  if (total > 0 && maxPossibleSuccess < minSuccessfulShards) {
     await supabase
       .from(JOB_TABLE)
       .update({
@@ -1751,8 +1772,8 @@ const reconcileParentJob = async (
   }
 
   const doneCount = shards.filter((s) => s.status === "done").length;
-  const total = shards.length;
-  if (total > 0 && doneCount === total) {
+  const finishedCount = doneCount + failed.length;
+  if (total > 0 && finishedCount === total && doneCount >= minSuccessfulShards) {
     await finalizeParentJob(supabase, parentJob.id, shards, nowIso);
     return await getOptimizationJob(supabase, parentJob.id);
   }
@@ -1772,7 +1793,9 @@ const reconcileParentJob = async (
   if (launched > 0) {
     shards = await listShardJobs(supabase, parentJob.id);
     const rerunFailed = shards.filter((s) => s.status === "failed");
-    if (rerunFailed.length > 0) {
+    const rerunDone = shards.filter((s) => s.status === "done").length;
+    const rerunFinished = rerunDone + rerunFailed.length;
+    if (shards.length > 0 && shards.length - rerunFailed.length < minSuccessfulShards) {
       await supabase
         .from(JOB_TABLE)
         .update({
@@ -1792,8 +1815,7 @@ const reconcileParentJob = async (
       return await getOptimizationJob(supabase, parentJob.id);
     }
 
-    const doneAfterRun = shards.filter((s) => s.status === "done").length;
-    if (shards.length > 0 && doneAfterRun === shards.length) {
+    if (shards.length > 0 && rerunFinished === shards.length && rerunDone >= minSuccessfulShards) {
       await finalizeParentJob(supabase, parentJob.id, shards, nowIso);
     }
   }
