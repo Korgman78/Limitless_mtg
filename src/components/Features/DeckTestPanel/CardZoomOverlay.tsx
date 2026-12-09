@@ -15,6 +15,9 @@ export const CardZoomOverlay: React.FC<CardZoomOverlayProps> = ({
   <AnimatePresence>
     {cardName && (
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={cardName}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -35,6 +38,7 @@ export const CardZoomOverlay: React.FC<CardZoomOverlayProps> = ({
             className="max-h-[70vh] w-auto rounded-2xl shadow-2xl border border-slate-600"
           />
           <button
+            type="button"
             onClick={onClose}
             className="text-xs text-slate-400 hover:text-white transition-colors"
           >

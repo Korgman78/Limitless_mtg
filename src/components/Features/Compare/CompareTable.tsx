@@ -83,7 +83,12 @@ export const CompareTable: React.FC<Props> = ({ rows, settings, domain, sortKey,
 
   const aLabel = sideShort(settings, 'a');
   const bLabel = sideShort(settings, 'b');
-  const unitHint = kind === 'delta' ? 'pts vs format average' : kind === 'share' ? 'share of games' : 'win rate';
+  const unitHint =
+    kind === 'share'
+      ? 'share of games'
+      : settings.axis === 'skill'
+        ? 'pts vs level average'
+        : 'pts vs format average';
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40">
@@ -92,9 +97,9 @@ export const CompareTable: React.FC<Props> = ({ rows, settings, domain, sortKey,
         {header('name', settings.axis === 'skill' || settings.subject === 'cards' ? 'Card' : 'Archetype', 'left')}
         {header('a', aLabel, 'right', `${aLabel} · ${unitHint}`)}
         {header('b', bLabel, 'right', `${bLabel} · ${unitHint}`)}
-        <div className="flex items-center justify-center gap-3 text-[10px] font-bold text-slate-500">
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400" />{aLabel}</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full border-2 border-slate-400" />{bLabel}</span>
+        <div className="flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-400" />{aLabel}</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full border-2 border-indigo-400 bg-slate-950" />{bLabel}</span>
         </div>
         {header('shift', 'Shift', 'right', `${aLabel} minus ${bLabel}, in percentage points`)}
         {showGames && header('games', 'Games', 'right', 'Smallest sample of the two sides')}
@@ -117,10 +122,16 @@ export const CompareTable: React.FC<Props> = ({ rows, settings, domain, sortKey,
                     <span className="truncate text-sm font-semibold text-slate-100">{r.label}</span>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-semibold tabular-nums text-slate-300">{fmtValue(r.a, kind)}</div>
+                    <div className="text-sm font-semibold tabular-nums text-cyan-200">{fmtValue(r.a, kind)}</div>
+                    {r.rawA != null && (
+                      <div className="text-[10px] tabular-nums text-slate-500">{r.rawA.toFixed(1)}%</div>
+                    )}
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-semibold tabular-nums text-slate-100">{fmtValue(r.b, kind)}</div>
+                    <div className="text-sm font-semibold tabular-nums text-indigo-200">{fmtValue(r.b, kind)}</div>
+                    {r.rawB != null && (
+                      <div className="text-[10px] tabular-nums text-slate-500">{r.rawB.toFixed(1)}%</div>
+                    )}
                   </div>
                   <Dumbbell a={r.a} b={r.b} domain={domain} reference={reference} />
                   <div className={`text-right text-base font-black tabular-nums ${TONE_TEXT[tone]}`}>{fmtShift(r.shift)}</div>
@@ -137,8 +148,10 @@ export const CompareTable: React.FC<Props> = ({ rows, settings, domain, sortKey,
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-[13px] font-semibold text-slate-100">{r.label}</span>
-                      <span className="flex-shrink-0 text-[11px] tabular-nums text-slate-500">
-                        {fmtValue(r.a, kind)} <span className="text-slate-600">→</span> <span className="text-slate-300">{fmtValue(r.b, kind)}</span>
+                      <span className="flex-shrink-0 text-[11px] tabular-nums">
+                        <span className="text-cyan-300 font-semibold">{fmtValue(r.a, kind)}</span>
+                        <span className="mx-1 text-slate-600">vs</span>
+                        <span className="text-indigo-300 font-semibold">{fmtValue(r.b, kind)}</span>
                       </span>
                     </div>
                     <Dumbbell a={r.a} b={r.b} domain={domain} reference={reference} className="mt-1.5" />

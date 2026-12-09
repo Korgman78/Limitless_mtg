@@ -394,19 +394,29 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
  * computeAnalysis (mêmes paramètres que Test my deck : WR moyen, adéquation de
  * courbe, ratio de créatures vs squelette trophée, couverture des core cards).
  */
-export function scoreDeckAnalysis(a: DeckAnalysisResult): DeckScore {
+export function scoreDeckAnalysis(
+  a: DeckAnalysisResult,
+  overrideCoreCards?: Array<{ present: boolean }>,
+): DeckScore {
   // Champs défensifs : l'edge function est une source externe.
   const mainNonLandNames = a.mainNonLandNames || [];
+  const qtyByName = a.qtyByName || {};
   const localWrByName = a.localWrByName || {};
   const statByName = a.statByName || {};
   const curveRows = a.curveRows || [];
-  const coreCards = a.coreCards || [];
+  const coreCards = overrideCoreCards ?? a.coreCards ?? [];
 
-  // WR moyen des cartes non-terrains (contexte archétype puis global en secours)
-  const wrs = mainNonLandNames
-    .map((n) => localWrByName[n] ?? statByName[n]?.gih_wr ?? null)
-    .filter((w): w is number => w != null);
-  const avgWr = wrs.length ? wrs.reduce((s, w) => s + w, 0) / wrs.length : null;
+  // WR moyen des cartes non-terrains pondéré par le nombre de copies (contexte archétype puis global)
+  let wrSum = 0;
+  let wrWeight = 0;
+  for (const n of mainNonLandNames) {
+    const wr = localWrByName[n] ?? statByName[n]?.gih_wr ?? null;
+    if (wr == null) continue;
+    const qty = Math.max(1, Number(qtyByName[n] ?? 1));
+    wrSum += wr * qty;
+    wrWeight += qty;
+  }
+  const avgWr = wrWeight > 0 ? wrSum / wrWeight : null;
 
   // Puissance : 50% → 0, 60% → 1
   const power = avgWr != null ? clamp01((avgWr - 50) / 10) : 0.5;

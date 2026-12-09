@@ -29,3 +29,6 @@ backend/reports/*
 !backend/reports/benchmarks/
 backend/reports/benchmarks/**/data/
 backend/tmp/
+
+# Temporary local dev server logs
+.tmp-dev-server*.log

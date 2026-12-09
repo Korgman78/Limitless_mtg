@@ -888,7 +888,7 @@ const CardDetailOverlayComponent: React.FC<CardDetailOverlayProps> = ({ card, ac
                   {/* 1. GIH BLOCK - Global */}
                   <div className="bg-slate-800/40 p-2 rounded-lg border border-white/5 flex flex-col items-start justify-center pl-3">
                     <span className="text-[9px] text-slate-400 uppercase font-bold tracking-wider mb-0.5">GIH WR</span>
-                    <div className={`text-lg md:text-3xl font-black ${getDeltaStyle(globalStats.gih_wr ?? card.gih_wr, 55)} leading-none`}>
+                    <div className={`text-lg md:text-3xl font-black ${getDeltaStyle(globalStats.gih_wr ?? card.gih_wr, globalMeanWR)} leading-none`}>
                       {(globalStats.gih_wr ?? card.gih_wr)?.toFixed(1) ?? '--'}%
                     </div>
                   </div>

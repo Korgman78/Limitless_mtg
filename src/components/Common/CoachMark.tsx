@@ -63,15 +63,25 @@ export const CoachMark: React.FC<CoachMarkProps> = ({
             <div className="flex items-start gap-2">
               <Lightbulb size={14} className="text-yellow-300 flex-shrink-0 mt-0.5" />
               <p className="text-[11px] font-medium leading-relaxed flex-1">{message}</p>
-              <button
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label="Dismiss tip"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDismiss();
                 }}
-                className="text-white/70 hover:text-white transition-colors flex-shrink-0 -mr-1 -mt-0.5"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onDismiss();
+                  }
+                }}
+                className="text-white/70 hover:text-white transition-colors flex-shrink-0 -mr-1 -mt-0.5 cursor-pointer"
               >
                 <X size={14} />
-              </button>
+              </span>
             </div>
           </div>
         </motion.div>

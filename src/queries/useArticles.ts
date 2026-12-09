@@ -50,15 +50,10 @@ export function useArticles(setFilter: string) {
       return data || []
     },
     initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => {
+    getNextPageParam: (lastPage, _allPages, lastPageParam) => {
       if (lastPage.length === 0) return undefined
-      // For initial load, always allow loading more (older articles)
-      // For paginated loads, stop if we got less than 20
-      if (lastPage.length < 20 && lastPage.length > 0) {
-        // Check if this was a paginated request (has older articles)
-        return lastPage[lastPage.length - 1].published_at
-      }
-      if (lastPage.length === 0) return undefined
+      // Paginated requests fetch limit(20): fewer than 20 rows means no older articles remain.
+      if (lastPageParam !== null && lastPage.length < 20) return undefined
       return lastPage[lastPage.length - 1].published_at
     },
   })
@@ -89,10 +84,11 @@ export function useVoteArticle() {
   return useMutation({
     mutationFn: async ({ articleId, voteType }: { articleId: number; voteType: 'yes' | 'meh' | 'no' }) => {
       const column = `votes_${voteType}`
-      await supabase.rpc('increment_article_vote', {
+      const { error } = await supabase.rpc('increment_article_vote', {
         row_id: articleId,
         col_name: column,
       })
+      if (error) throw error
       return { articleId, voteType }
     },
     onSuccess: (_, { articleId }) => {
@@ -127,14 +123,19 @@ const getPersistedCache = (): ScryfallCache => {
   return { version: SCRYFALL_CACHE_VERSION, mappings: {}, timestamps: {} }
 }
 
-const saveToPersistedCache = (approxName: string, officialName: string) => {
+const saveBatchToPersistedCache = (entries: Array<[string, string]>) => {
+  if (entries.length === 0) return
   try {
     const cache = getPersistedCache()
-    cache.mappings[approxName.toLowerCase()] = officialName
-    cache.timestamps[approxName.toLowerCase()] = Date.now()
+    const now = Date.now()
+    for (const [approxName, officialName] of entries) {
+      const key = approxName.toLowerCase()
+      cache.mappings[key] = officialName
+      cache.timestamps[key] = now
+    }
 
     // Cleanup old entries (older than 30 days) to prevent unbounded growth
-    const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000
+    const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000
     Object.keys(cache.timestamps).forEach(key => {
       if (cache.timestamps[key] < thirtyDaysAgo) {
         delete cache.mappings[key]
@@ -143,27 +144,23 @@ const saveToPersistedCache = (approxName: string, officialName: string) => {
     })
 
     localStorage.setItem(SCRYFALL_CACHE_KEY, JSON.stringify(cache))
-  } catch (e) {
+  } catch {
     // Ignore storage errors
   }
-}
-
-const getCachedName = (approxName: string): string | null => {
-  const cache = getPersistedCache()
-  return cache.mappings[approxName.toLowerCase()] || null
 }
 
 // Fetch official card names from Scryfall with persistent caching
 export function useScryfallCardNames(cardNames: string[], enabled: boolean) {
   return useQuery({
     queryKey: ['scryfall', cardNames.join(',')],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const mappings: Record<string, string> = {}
       const uncachedNames: string[] = []
+      const cache = getPersistedCache()
 
-      // Check persistent cache first
+      // Check persistent cache once
       cardNames.forEach(approxName => {
-        const cached = getCachedName(approxName)
+        const cached = cache.mappings[approxName.toLowerCase()]
         if (cached) {
           mappings[approxName] = cached
         } else {
@@ -171,24 +168,37 @@ export function useScryfallCardNames(cardNames: string[], enabled: boolean) {
         }
       })
 
-      // Only fetch uncached names
+      // Fetch uncached names in small polite batches to respect Scryfall rate limits
       if (uncachedNames.length > 0) {
-        await Promise.all(
-          uncachedNames.map(async (approxName) => {
-            try {
-              const res = await fetch(
-                `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(approxName)}`
-              )
-              if (res.ok) {
-                const data = await res.json()
-                mappings[approxName] = data.name
-                saveToPersistedCache(approxName, data.name)
+        const freshEntries: Array<[string, string]> = []
+        const BATCH_SIZE = 4
+        for (let i = 0; i < uncachedNames.length; i += BATCH_SIZE) {
+          if (signal?.aborted) break
+          const batch = uncachedNames.slice(i, i + BATCH_SIZE)
+          await Promise.all(
+            batch.map(async (approxName) => {
+              try {
+                const res = await fetch(
+                  `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(approxName)}`,
+                  { signal }
+                )
+                if (res.ok) {
+                  const data = await res.json()
+                  mappings[approxName] = data.name
+                  freshEntries.push([approxName, data.name])
+                }
+              } catch (err) {
+                if ((err as Error)?.name !== 'AbortError') {
+                  console.error('Scryfall fetch error:', err)
+                }
               }
-            } catch (err) {
-              console.error('Scryfall fetch error:', err)
-            }
-          })
-        )
+            })
+          )
+          if (i + BATCH_SIZE < uncachedNames.length) {
+            await new Promise((r) => setTimeout(r, 100))
+          }
+        }
+        saveBatchToPersistedCache(freshEntries)
       }
 
       return mappings

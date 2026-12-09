@@ -1,21 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, BarChart3, Target, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Copy, Layers, Target, X } from 'lucide-react';
+import { FORMAT_OPTIONS } from '../../../constants';
 import { ManaIcons, Tooltip, Skeleton } from '../../Common';
+import { CmcStack, type SkeletonCard } from '../CmcStack';
 import { getCardImage } from '../../../utils/helpers';
 import CardImage from '../../Common/CardImage';
-import type {
-  DeckAnalysisResult,
-  CoreCardStatus,
-  CurveRow,
+import {
+  isLandCard,
+  type DeckAnalysisResult,
+  type CoreCardStatus,
+  type CurveRow,
 } from '../../../utils/deckAnalysisCore';
+import { scoreDeckAnalysis } from '../../../utils/analyzeDeckPipeline';
 import type { CreatureStatus } from '../../../hooks/useDeckAnalysis';
 
 // ─── Analysis tab definitions ────────────────────────────────────────────────
 
-type AnalysisTab = 'overview' | 'curve' | 'core' | 'cuts';
+type AnalysisTab = 'overview' | 'deck' | 'curve' | 'core' | 'cuts';
 const TABS: { key: AnalysisTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
+  { key: 'deck', label: 'Deck List' },
   { key: 'curve', label: 'Curve' },
   { key: 'core', label: 'Core' },
   { key: 'cuts', label: 'Cuts / Adds' },
@@ -64,6 +69,7 @@ interface DeckAnalysisModalProps {
   onNewAnalysis: () => void;
   onOpenArchetype: () => void;
   onZoomCard: (name: string) => void;
+  inline?: boolean;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -84,55 +90,268 @@ export const DeckAnalysisModal: React.FC<DeckAnalysisModalProps> = ({
   onNewAnalysis,
   onOpenArchetype,
   onZoomCard,
+  inline = false,
 }) => {
   const [activeTab, setActiveTab] = useState<AnalysisTab>('overview');
+  const [didCopy, setDidCopy] = useState<'idle' | 'copied' | 'error'>('idle');
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const showTab = (tab: AnalysisTab) =>
     activeTab === tab || activeTab === 'overview';
 
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm p-3 md:p-6 overflow-y-auto"
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.99 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.99 }}
-        className="w-full max-w-[1180px] mx-auto bg-slate-900 border border-slate-700/60 rounded-3xl shadow-2xl"
-      >
-        {/* Header */}
-        <div className="p-5 md:p-6 border-b border-slate-800 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] text-slate-500 uppercase tracking-[0.15em] font-bold">
-              Deck Analysis Dashboard
-            </p>
-            {deckAnalysis ? (
-              <>
-                <h3 className="text-xl md:text-2xl font-black tracking-tight text-white mt-1 flex items-center gap-2">
-                  <span>Best Match:</span>
-                  <ManaIcons colors={deckAnalysis.matchedArchetype} size="sm" />
-                  <span className="text-indigo-300">
-                    {deckAnalysis.matchedArchetype}
-                  </span>
-                </h3>
-                <p className="text-xs mt-1 text-slate-300">
-                  {deckAnalysis.format}
-                </p>
-              </>
-            ) : (
-              <Skeleton className="h-8 w-64 rounded mt-1" />
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors flex items-center justify-center"
+  const deckScore = useMemo(
+    () => (deckAnalysis ? scoreDeckAnalysis(deckAnalysis, effectiveCoreCards) : null),
+    [deckAnalysis, effectiveCoreCards],
+  );
+
+  useEffect(() => {
+    if (inline) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inline, onClose]);
+
+  const scoreTone =
+    !deckScore
+      ? 'text-slate-300 border-slate-700 bg-slate-800/60'
+      : deckScore.score >= 72
+        ? 'text-emerald-300 border-emerald-400/40 bg-emerald-500/15'
+        : deckScore.score >= 55
+          ? 'text-cyan-200 border-cyan-400/40 bg-cyan-500/15'
+          : 'text-amber-200 border-amber-400/40 bg-amber-500/15';
+
+  const corePresentSet = useMemo(
+    () => new Set(corePresent.map((c) => c.name)),
+    [corePresent],
+  );
+  const weakCutSet = useMemo(
+    () => new Set((deckAnalysis?.lowSynergyCards || []).map((c) => c.name)),
+    [deckAnalysis?.lowSynergyCards],
+  );
+  const potentialAddSet = useMemo(
+    () => new Set((deckAnalysis?.potentialAdds || []).map((c) => c.name)),
+    [deckAnalysis?.potentialAdds],
+  );
+
+  const deckVisual = useMemo(() => {
+    if (!deckAnalysis) {
+      return {
+        cmcStacks: {} as Record<number, SkeletonCard[]>,
+        cmcRange: [1, 2, 3, 4, 5],
+        landCards: [] as SkeletonCard[],
+        landSummary: [] as Array<{ name: string; qty: number }>,
+        totalMain: 0,
+        spellCount: 0,
+        landCount: 0,
+        sideboardCount: 0,
+      };
+    }
+
+    const cmcStacks: Record<number, SkeletonCard[]> = {};
+    const landCards: SkeletonCard[] = [];
+    const landSummary: Array<{ name: string; qty: number }> = [];
+    let spellCount = 0;
+    let landCount = 0;
+
+    for (const card of deckAnalysis.mainCards || []) {
+      const meta = deckAnalysis.metaByName?.[card.name];
+      const isLand = isLandCard(card.name, deckAnalysis.metaByName || {});
+      const cmc = isLand ? 0 : Math.max(0, Math.round(Number(meta?.cmc ?? 0)));
+      const item: SkeletonCard = {
+        name: card.name,
+        cmc,
+        type: meta?.type || (isLand ? 'Land' : 'Spell'),
+        cost: meta?.cost || '',
+        rarity: meta?.rarity || 'common',
+        is_core: corePresentSet.has(card.name),
+      };
+
+      if (isLand) {
+        landCount += card.qty;
+        landSummary.push({ name: card.name, qty: card.qty });
+        for (let i = 0; i < card.qty; i++) landCards.push(item);
+      } else {
+        spellCount += card.qty;
+        if (!cmcStacks[cmc]) cmcStacks[cmc] = [];
+        for (let i = 0; i < card.qty; i++) cmcStacks[cmc].push(item);
+      }
+    }
+
+    const nonZeroKeys = Object.keys(cmcStacks)
+      .map(Number)
+      .filter((k) => (cmcStacks[k]?.length || 0) > 0);
+    const hasZeroSpells = (cmcStacks[0]?.length || 0) > 0;
+    const maxCmc = Math.max(5, ...nonZeroKeys);
+    const startCmc = hasZeroSpells ? 0 : 1;
+    const cmcRange = Array.from(
+      { length: maxCmc - startCmc + 1 },
+      (_, i) => startCmc + i,
+    );
+
+    const sideboardCount = (deckAnalysis.sideboardCards || []).reduce(
+      (sum, c) => sum + c.qty,
+      0,
+    );
+
+    return {
+      cmcStacks,
+      cmcRange,
+      landCards,
+      landSummary,
+      totalMain: spellCount + landCount,
+      spellCount,
+      landCount,
+      sideboardCount,
+    };
+  }, [deckAnalysis, corePresentSet]);
+
+  const copyDeckList = async () => {
+    if (!deckAnalysis) return;
+    const lines: string[] = ['Deck'];
+    for (const c of deckAnalysis.mainCards || []) {
+      lines.push(`${c.qty} ${c.name}`);
+    }
+    if ((deckAnalysis.sideboardCards || []).length > 0) {
+      lines.push('', 'Sideboard');
+      for (const c of deckAnalysis.sideboardCards || []) {
+        lines.push(`${c.qty} ${c.name}`);
+      }
+    }
+    const payload = lines.join('\n');
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(payload);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+      setDidCopy('copied');
+      copyTimerRef.current = window.setTimeout(() => setDidCopy('idle'), 1800);
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = payload;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        setDidCopy(ok ? 'copied' : 'error');
+      } catch {
+        setDidCopy('error');
+      }
+      copyTimerRef.current = window.setTimeout(() => setDidCopy('idle'), 2200);
+    }
+  };
+
+  const renderDeckCardBadges = (card: SkeletonCard) => {
+    const isCore = corePresentSet.has(card.name);
+    const isWeak = weakCutSet.has(card.name);
+    if (!isCore && !isWeak) return null;
+    return (
+      <>
+        {isCore && (
+          <span
+            title="Core pillar of this archetype"
+            className="h-4 min-w-[16px] px-1 rounded-full text-[10px] leading-4 font-black text-center shadow bg-amber-400 text-slate-950"
           >
-            <X size={14} />
-          </button>
+            ★
+          </span>
+        )}
+        {isWeak && (
+          <span
+            title="Flagged as a potential cut (weak synergy / WR)"
+            className="h-4 min-w-[16px] px-1 rounded-full text-[10px] leading-4 font-black text-center shadow bg-rose-500 text-white"
+          >
+            !
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const cardContent = (
+    <motion.div
+      initial={inline ? false : { opacity: 0, y: 16, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={inline ? undefined : { opacity: 0, y: 8, scale: 0.99 }}
+      className={
+        inline
+          ? 'w-full bg-slate-900/75 border border-slate-800/80 rounded-3xl shadow-2xl overflow-hidden'
+          : 'w-full max-w-[1180px] mx-auto bg-slate-900 border border-slate-700/60 rounded-3xl shadow-2xl'
+      }
+    >
+      {/* Header */}
+      <div className="p-5 md:p-6 border-b border-slate-800 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[10px] text-slate-400 uppercase tracking-[0.15em] font-bold">
+            Deck Analysis Dashboard
+          </p>
+          {deckAnalysis ? (
+            <>
+              <h3 className="text-xl md:text-2xl font-black tracking-tight text-white mt-1 flex items-center gap-2">
+                <span>Best Match:</span>
+                <ManaIcons colors={deckAnalysis.matchedArchetype} size="sm" />
+                <span className="text-indigo-300">
+                  {deckAnalysis.matchedArchetype}
+                </span>
+              </h3>
+              <p className="text-xs mt-1 text-slate-300">
+                {FORMAT_OPTIONS.find((f) => f.value === deckAnalysis.format)?.label || deckAnalysis.format}
+              </p>
+            </>
+          ) : (
+            <Skeleton className="h-8 w-64 rounded mt-1" />
+          )}
         </div>
+
+        <div className="flex items-center gap-3">
+          {!isLoading && deckScore && (
+            <Tooltip
+              content={
+                <div className="max-w-[230px] text-[11px] text-slate-200 space-y-1">
+                  <p className="font-bold text-white">Deck Score (0–100)</p>
+                  <p className="text-slate-300">
+                    Weighted vs trophy skeleton: 50% Card Power (avg GIH WR), 25% Core Coverage, 15% Creature Count, 10% Curve Fit.
+                  </p>
+                </div>
+              }
+            >
+              <div className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2 cursor-help ${scoreTone}`}>
+                <div className="text-right">
+                  <p className="text-[9px] font-black uppercase tracking-widest opacity-80">Deck Score</p>
+                  <p className="text-[10px] opacity-75 tabular-nums">
+                    {deckScore.avgWr != null ? `Avg WR ${deckScore.avgWr.toFixed(1)}%` : 'vs skeleton'}
+                  </p>
+                </div>
+                <span className="text-2xl md:text-3xl font-black leading-none tabular-nums">
+                  {deckScore.score}
+                </span>
+              </div>
+            </Tooltip>
+          )}
+          {!inline && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-8 h-8 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors flex items-center justify-center"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
 
         {/* Loading state */}
         {isLoading && <AnalysisSkeleton />}
@@ -141,10 +360,17 @@ export const DeckAnalysisModal: React.FC<DeckAnalysisModalProps> = ({
         {!isLoading && deckAnalysis && (
           <div className="p-4 md:p-6 space-y-5">
             {/* Tab navigation */}
-            <div className="flex gap-1.5 p-1 bg-slate-950/40 rounded-xl border border-slate-800/60 overflow-x-auto">
+            <div
+              role="tablist"
+              aria-label="Deck analysis sections"
+              className="flex gap-1.5 p-1 bg-slate-950/40 rounded-xl border border-slate-800/60 overflow-x-auto no-scrollbar"
+            >
               {TABS.map((tab) => (
                 <button
                   key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.key}
                   onClick={() => setActiveTab(tab.key)}
                   className={`px-3 py-1.5 rounded-lg text-[10px] md:text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${
                     activeTab === tab.key
@@ -156,6 +382,130 @@ export const DeckAnalysisModal: React.FC<DeckAnalysisModalProps> = ({
                 </button>
               ))}
             </div>
+
+            {/* ── Visual Deck List ── */}
+            {showTab('deck') && deckVisual.totalMain > 0 && (
+              <div className="rounded-3xl border border-slate-800 bg-slate-950/45 p-4 md:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Layers size={14} className="text-cyan-300" />
+                      <p className="text-[11px] md:text-xs uppercase tracking-[0.14em] text-slate-200 font-extrabold">
+                        Your Deck List
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                      <span className="font-semibold text-slate-300 tabular-nums">
+                        {deckVisual.totalMain} cards · {deckVisual.spellCount} spells · {deckVisual.landCount} lands
+                        {deckVisual.sideboardCount > 0 ? ` · ${deckVisual.sideboardCount} sb` : ''}
+                      </span>
+                      {corePresentSet.size > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-4 w-4 rounded-full bg-amber-400 text-slate-950 text-[10px] leading-4 font-black text-center">★</span>
+                          <span>Core</span>
+                        </span>
+                      )}
+                      {weakCutSet.size > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-4 w-4 rounded-full bg-rose-500 text-white text-[10px] leading-4 font-black text-center">!</span>
+                          <span>Cut candidate</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyDeckList}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 hover:bg-indigo-500/25 text-indigo-100 text-xs font-bold transition-colors"
+                  >
+                    <Copy size={12} />
+                    {didCopy === 'copied' ? 'Copied!' : didCopy === 'error' ? 'Copy failed' : 'Copy decklist'}
+                  </button>
+                </div>
+
+                {/* CMC Stacks + Lands Column */}
+                <div className="-mx-4 md:-mx-6 px-4 md:px-6 overflow-x-auto overscroll-x-contain [scrollbar-width:thin] [scrollbar-color:theme(colors.slate.700)_transparent]">
+                  <div className="flex flex-nowrap items-start gap-0 md:gap-1 min-w-[700px] [&>div]:flex-1 [&>div]:min-w-0 [&>div]:w-auto">
+                    {deckVisual.cmcRange.map((cmc) => (
+                      <CmcStack
+                        key={cmc}
+                        cmc={cmc}
+                        cards={deckVisual.cmcStacks[cmc] || []}
+                        onCardSelect={(card) => onZoomCard(card.name)}
+                        renderBadges={renderDeckCardBadges}
+                      />
+                    ))}
+                    {deckVisual.landCards.length > 0 && (
+                      <CmcStack
+                        key="lands"
+                        cmc={0}
+                        label="Lands"
+                        cards={deckVisual.landCards}
+                        onCardSelect={(card) => onZoomCard(card.name)}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Explicit Land Split Pills */}
+                {deckVisual.landSummary.length > 0 && (
+                  <div className="pt-2 border-t border-slate-800/70 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 mr-1">
+                      Mana Base
+                    </span>
+                    {deckVisual.landSummary.map((land) => (
+                      <button
+                        key={land.name}
+                        type="button"
+                        onClick={() => onZoomCard(land.name)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-cyan-400/40 text-xs text-slate-200 transition-colors"
+                      >
+                        <span className="font-black text-cyan-300 tabular-nums">{land.qty}×</span>
+                        <span className="font-medium">{land.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Sideboard Strip */}
+                {(deckAnalysis.sideboardCards || []).length > 0 && (
+                  <div className="pt-2 border-t border-slate-800/70 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                        Sideboard ({deckVisual.sideboardCount})
+                      </span>
+                      {potentialAddSet.size > 0 && (
+                        <span className="text-[10px] font-bold text-emerald-300">
+                          · green = Potential Add
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(deckAnalysis.sideboardCards || []).map((sb) => {
+                        const isAdd = potentialAddSet.has(sb.name);
+                        return (
+                          <button
+                            key={sb.name}
+                            type="button"
+                            onClick={() => onZoomCard(sb.name)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-colors ${
+                              isAdd
+                                ? 'bg-emerald-500/10 border-emerald-400/40 text-emerald-100 hover:bg-emerald-500/20'
+                                : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+                            }`}
+                          >
+                            <span className={`font-black tabular-nums ${isAdd ? 'text-emerald-300' : 'text-slate-400'}`}>
+                              {sb.qty}×
+                            </span>
+                            <span className="font-medium">{sb.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* ── Overview / Creature + Core ── */}
             {showTab('core') && (
@@ -286,12 +636,14 @@ export const DeckAnalysisModal: React.FC<DeckAnalysisModalProps> = ({
         {!isLoading && deckAnalysis && (
           <div className="px-5 md:px-6 pb-5 md:pb-6 flex flex-wrap justify-end gap-2">
             <button
+              type="button"
               onClick={onNewAnalysis}
               className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-bold uppercase tracking-wider transition-colors"
             >
               Analyze Another Deck
             </button>
             <button
+              type="button"
               onClick={onOpenArchetype}
               className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5"
             >
@@ -301,6 +653,22 @@ export const DeckAnalysisModal: React.FC<DeckAnalysisModalProps> = ({
           </div>
         )}
       </motion.div>
+  );
+
+  if (inline) return cardContent;
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Deck Analysis Dashboard"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm p-3 md:p-6 overflow-y-auto"
+    >
+      {cardContent}
     </motion.div>
   );
 };

@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { Analytics } from '@vercel/analytics/react'
+import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App'
+import { ErrorBoundary } from './components/Common/ErrorBoundary'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,10 +21,14 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-      <ReactQueryDevtools initialIsOpen={false} />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <App />
+          <ReactQueryDevtools initialIsOpen={false} />
+        </QueryClientProvider>
+      </MotionConfig>
+    </ErrorBoundary>
     <Analytics />
   </StrictMode>,
 )

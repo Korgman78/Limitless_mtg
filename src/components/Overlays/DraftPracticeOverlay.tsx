@@ -29,7 +29,8 @@ import { useLocalStorage } from '../../hooks/useLocalStorage';
 
 interface DraftPracticeOverlayProps {
   activeSet: string;
-  onClose: () => void;
+  onClose?: () => void;
+  inline?: boolean;
   /** Défi reçu par lien : pod imposé + picks/deck de l'ami pour la comparaison. */
   challenge?: DraftChallenge | null;
   /**
@@ -203,7 +204,7 @@ const CardTile: React.FC<{
 );
 
 // ============================================================ MAIN COMPONENT
-export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ activeSet, onClose, challenge = null, result = null }) => {
+export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ activeSet, onClose, inline = false, challenge = null, result = null }) => {
   const { data: sessions = [], isLoading: listLoading } = useDraftPracticeSessions(activeSet, PRACTICE_FORMAT);
   const { data: cardsData } = useCards(activeSet, PRACTICE_FORMAT, 'Global');
   const { data: pairMap = {} } = useFormatSynergies(activeSet, PRACTICE_FORMAT);
@@ -520,10 +521,27 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
 
   const rankLabel = meta?.rank || (meta?.mythic_rank ? `Mythic #${meta.mythic_rank}` : 'Mythic');
 
+  const handleResetToLobby = () => {
+    haptics.light();
+    setShared(null);
+    setLocalChallenge(null);
+    setSharedMismatch(false);
+    hydratedRef.current = false;
+    autoAnalysisRef.current = false;
+    onClose?.();
+    restart();
+  };
+
+  const handleCloseAction = inline ? handleResetToLobby : (onClose ?? (() => {}));
+
   // -------------------------------------------------------------- shell
   return (
     <motion.div
-      className="fade-in-soft fixed inset-0 z-[1100] bg-slate-950 flex flex-col"
+      className={
+        inline
+          ? 'fade-in-soft relative flex flex-col flex-1 h-full w-full bg-slate-950 md:rounded-3xl md:border md:border-slate-800/80 overflow-hidden shadow-2xl'
+          : 'fade-in-soft fixed inset-0 z-[1100] bg-slate-950 flex flex-col'
+      }
     >
       {/* ambient backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -534,10 +552,10 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
       {/* header */}
       <div className="relative flex items-center justify-between px-4 md:px-6 py-3 border-b border-slate-800/80 backdrop-blur-sm flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Swords className="text-indigo-400 shrink-0" size={22} />
+          <Swords className="text-emerald-400 shrink-0" size={22} />
           <div className="min-w-0">
             <h2 className="text-sm md:text-lg font-black text-white tracking-tight">DRAFT PRACTICE</h2>
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest truncate">{activeSet} · {formatLabel}</p>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest truncate">{activeSet || '…'} · {formatLabel}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -546,7 +564,27 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
               {mode === 'coached' ? <Eye size={12} /> : <EyeOff size={12} />}{mode}
             </span>
           )}
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 transition-colors"><X size={18} /></button>
+          {inline ? (
+            (phase !== 'intro' || activeChallenge || shared) && (
+              <button
+                type="button"
+                onClick={handleResetToLobby}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 transition-colors"
+              >
+                <RotateCcw size={13} />
+                <span>{activeChallenge || shared ? 'Exit Challenge' : 'Reset'}</span>
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={handleCloseAction}
+              aria-label="Close Draft Practice"
+              className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 transition-colors"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -571,9 +609,12 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
                   ? `That link doesn't match the replay we have for this pod — it was probably shared from a different version. Start a fresh draft instead.`
                   : `The pod behind that link isn't in the database for ${activeSet} — it may have been shared from another set, or the replay is no longer seeded. Start a fresh draft instead.`}
               </p>
-              <button onClick={onClose}
-                className="mt-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[11px] font-black uppercase tracking-widest transition-colors">
-                Close
+              <button
+                type="button"
+                onClick={handleCloseAction}
+                className="mt-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[11px] font-black uppercase tracking-widest transition-colors"
+              >
+                {inline ? 'Start Fresh Draft' : 'Close'}
               </button>
             </motion.div>
           ) : (!listLoading && sessions.length === 0 && !activeChallenge && !shared) ? (
@@ -769,7 +810,7 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
               friendName={friendReady ? friendLabel : null}
               friendDetails={friendRecap?.details ?? null}
               onRetry={restart} onNew={friend ? null : () => { shuffleOpponent(); restart(); }}
-              onBuild={goBuild} onClose={onClose} />
+              onBuild={goBuild} onClose={handleCloseAction} />
 
           /* ============================================ BUILD DECK */
           ) : phase === 'build' ? (
@@ -792,7 +833,7 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
               sharedView={viewingShared} youName={viewingShared ? sharedName : 'You'}
               onTakeOver={takeOverSharedPod}
               onBack={() => setPhase('build')} onRetry={restart}
-              onNew={friend ? null : () => { shuffleOpponent(); restart(); }} onClose={onClose}
+              onNew={friend ? null : () => { shuffleOpponent(); restart(); }} onClose={handleCloseAction}
             />
           ) : null}
         </AnimatePresence>

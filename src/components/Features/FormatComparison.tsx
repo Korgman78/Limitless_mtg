@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import type { FormatComparisonProps } from '../../types';
@@ -65,6 +65,15 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
   const [detail, setDetail] = useState<CompareRow | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFiltersOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filtersOpen]);
+
   const formatQuery = useFormatComparison(activeSet, st.subject, !isSkill);
   const playerQuery = usePlayerLevelComparison(activeSet, st.skillFormat, isSkill);
   const samplesQuery = useCompareSamples(activeSet, st.subject, st.fmtA, st.fmtB, !isSkill);
@@ -90,14 +99,20 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
       if (patch.metric) next.metric = patch.metric;
       const skill = next.axis === 'skill';
       const [ka, kb] = skill ? (['lvlA', 'lvlB'] as const) : (['fmtA', 'fmtB'] as const);
-      // Choisir le meme cote des deux cotes n'a pas de sens : on echange.
-      if (patch.a && patch.a !== cur[ka]) {
-        if (patch.a === cur[kb]) next[kb] = cur[ka];
+      // When both sides are patched together (e.g. Quick Presets), set directly without single-side swap clobber.
+      if (patch.a && patch.b && patch.a !== patch.b) {
         next[ka] = patch.a;
-      }
-      if (patch.b && patch.b !== cur[kb]) {
-        if (patch.b === cur[ka]) next[ka] = cur[kb];
         next[kb] = patch.b;
+      } else {
+        // Choisir le meme cote des deux cotes n'a pas de sens : on echange.
+        if (patch.a && patch.a !== cur[ka]) {
+          if (patch.a === cur[kb]) next[kb] = cur[ka];
+          next[ka] = patch.a;
+        }
+        if (patch.b && patch.b !== cur[kb]) {
+          if (patch.b === cur[ka]) next[ka] = cur[kb];
+          next[kb] = patch.b;
+        }
       }
       return next;
     });
@@ -120,7 +135,12 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
   };
 
   const allRows = useMemo(
-    () => buildRows(data, settings, isSkill ? undefined : samplesQuery.data?.games),
+    () => buildRows(
+      data,
+      settings,
+      isSkill ? undefined : samplesQuery.data?.games,
+      isSkill ? undefined : samplesQuery.data?.baselines,
+    ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, samplesQuery.data, settings.axis, settings.subject, settings.a, settings.b, settings.metric],
   );
@@ -139,8 +159,9 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
 
   const openRow = (r: CompareRow) => {
     setDetail(null);
-    if (r.kind === 'card') onCardClick?.(r.id);
-    else onArchetypeClick?.(r.id);
+    const targetFormat = settings.axis === 'skill' ? settings.skillFormat : settings.a;
+    if (r.kind === 'card') onCardClick?.(r.id, targetFormat);
+    else onArchetypeClick?.(r.id, targetFormat);
   };
   const selectRow = (r: CompareRow) => (isDesktop() ? openRow(r) : setDetail(r));
 
@@ -182,7 +203,7 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
     body = (
       <EmptyState>
         {allRows.length === 0
-          ? `No data to compare for ${activeSet} yet.`
+          ? `No data to compare${activeSet ? ` for ${activeSet}` : ''} yet.`
           : hiddenSmall > 0 && visible.length === 0 && activeFilterCount === 0
             ? 'Every row has too few games. Untick "Hide small samples" to see them anyway.'
             : 'Nothing matches these filters.'}
@@ -256,6 +277,7 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
           >
             <motion.div
               role="dialog"
+              aria-modal="true"
               aria-label="Filters"
               className="w-full rounded-t-2xl border-t border-slate-700 bg-slate-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
               initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}

@@ -32,11 +32,11 @@ export const Dumbbell: React.FC<DumbbellProps> = ({ a, b, domain, reference = nu
         style={{ left: pos(left), width: `calc(${pos(right)} - ${pos(left)})` }}
       />
       <div
-        className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-400 bg-slate-950"
+        className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-indigo-400 bg-slate-950"
         style={{ left: pos(b) }}
       />
       <div
-        className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${TONE_BG[tone]} ring-2 ring-slate-950`}
+        className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400 ring-2 ring-slate-950"
         style={{ left: pos(a) }}
       />
     </div>

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FORMAT_OPTIONS } from '../constants';
 import { supabase } from '../supabase';
-import { useSkeletons, ArchetypalSkeleton } from '../queries/useSkeletons';
+import { useSkeletons } from '../queries/useSkeletons';
 import {
   type AnalysisSkeleton,
   type DeckAnalysisResult,
@@ -197,17 +198,23 @@ async function fetchArchetypeAndGlobalAvgWr(
 
   const { data, error } = await supabase
     .from('archetype_stats')
-    .select('archetype_name,win_rate')
+    .select('archetype_name,colors,win_rate')
     .eq('set_code', activeSet)
-    .eq('format', format)
-    .in('archetype_name', [archetypeName, 'All Decks']);
+    .eq('format', format);
 
   if (error || !data) return { archetypeAvgWr: null, globalAvgWr: null };
 
+  const normalizeColorKey = (raw: string | null | undefined) =>
+    (raw || '').replace(/[^WUBRG]/gi, '').toUpperCase().split('').sort().join('');
+  const targetColorKey = normalizeColorKey(archetypeName);
+
   const archetypeAvgWr =
     (data.find(
-      (row: { archetype_name: string; win_rate: number }) =>
-        row.archetype_name === archetypeName,
+      (row: { archetype_name: string; colors?: string | null; win_rate: number }) =>
+        row.archetype_name === archetypeName ||
+        (targetColorKey.length > 0 &&
+          !(row.colors || '').includes('Splash') &&
+          normalizeColorKey(row.colors) === targetColorKey),
     )?.win_rate ?? null) as number | null;
   const globalAvgWr =
     (data.find(
@@ -324,8 +331,6 @@ export function useDeckAnalysis({
     isLoading: isSkeletonsLoading,
   } = useSkeletons(activeSet, analysisFormat);
 
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [deckImportText, setDeckImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isAnalyzingDeck, setIsAnalyzingDeck] = useState(false);
@@ -333,21 +338,51 @@ export function useDeckAnalysis({
     useState<DeckAnalysisResult | null>(null);
   const [zoomedCardName, setZoomedCardName] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const storageKey = useMemo(
-    () => `deck-test-panel:${activeSet}`,
-    [activeSet],
+    () => `deck-test-panel:${activeSet}:${analysisFormat}`,
+    [activeSet, analysisFormat],
   );
+
+  const persistDeckAnalysis = (key: string, result: DeckAnalysisResult) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(result));
+    } catch {
+      // Ignore cache write errors.
+    }
+  };
 
   // Sync format when parent changes
   useEffect(() => {
     setAnalysisFormat(activeFormat);
   }, [activeFormat]);
 
-  // Restore from localStorage
+  // Restore from localStorage and invalidate any in-flight request when set/format changes
   useEffect(() => {
+    requestIdRef.current += 1;
+    setIsAnalyzingDeck(false);
+    setImportError(null);
+
+    if (!activeSet) {
+      setDeckAnalysis(null);
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(storageKey);
-      if (!raw) return;
+      if (!raw) {
+        setDeckAnalysis(null);
+        return;
+      }
       const parsed = JSON.parse(raw) as DeckAnalysisResult;
       const cacheIsCurrent =
         parsed?.cacheVersion === DECK_ANALYSIS_CACHE_VERSION;
@@ -356,50 +391,46 @@ export function useDeckAnalysis({
         parsed &&
         parsed.mainCards &&
         parsed.curveRows &&
-        parsed.matchedArchetype
+        parsed.matchedArchetype &&
+        (!parsed.format || parsed.format === analysisFormat)
       ) {
         setDeckAnalysis(parsed);
       } else {
         localStorage.removeItem(storageKey);
+        setDeckAnalysis(null);
       }
     } catch {
-      // Ignore cache errors.
+      setDeckAnalysis(null);
     }
-  }, [storageKey]);
-
-  // Persist to localStorage
-  useEffect(() => {
-    try {
-      if (!deckAnalysis) return;
-      localStorage.setItem(storageKey, JSON.stringify(deckAnalysis));
-    } catch {
-      // Ignore cache errors.
-    }
-  }, [storageKey, deckAnalysis]);
+  }, [storageKey, activeSet, analysisFormat]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
-  const openImportModal = () => {
-    setDeckImportText('');
-    setImportError(null);
-    setAnalysisFormat(activeFormat);
-    setShowImportModal(true);
-  };
+  const clearImportError = () => setImportError(null);
 
-  const runDeckAnalysis = async () => {
+  const runDeckAnalysis = async (): Promise<boolean> => {
     setImportError(null);
+    if (!activeSet) {
+      setImportError('Select a set before analyzing your deck.');
+      return false;
+    }
     const parsedDeck = parseMtgaDeck(deckImportText);
 
     if (parsedDeck.mainCards.length === 0) {
       setImportError(
         'No valid main deck cards found. Paste an MTGA decklist starting with "Deck".',
       );
-      return;
+      return false;
     }
 
+    const myRequestId = ++requestIdRef.current;
+    const targetSet = activeSet;
+    const targetFormat = analysisFormat;
+    const targetStorageKey = `deck-test-panel:${targetSet}:${targetFormat}`;
+    const isStale = () =>
+      !mountedRef.current || requestIdRef.current !== myRequestId;
+
     setIsAnalyzingDeck(true);
-    setShowImportModal(false);
-    setShowAnalysisModal(true);
 
     try {
       // Primary path: server-side analysis.
@@ -408,41 +439,56 @@ export function useDeckAnalysis({
           'deck-analysis',
           {
             body: {
-              setCode: activeSet,
-              format: analysisFormat,
+              setCode: targetSet,
+              format: targetFormat,
               deckText: deckImportText,
             },
           },
         );
 
+        if (isStale()) return false;
+
         if (!error && data?.analysis) {
-          setDeckAnalysis(data.analysis as DeckAnalysisResult);
-          return;
+          const result = data.analysis as DeckAnalysisResult;
+          setDeckAnalysis(result);
+          persistDeckAnalysis(targetStorageKey, result);
+          return true;
         }
       } catch {
+        if (isStale()) return false;
         // Silent fallback to local pipeline below.
       }
 
       // Fallback path: local computation.
-      if (isSkeletonsLoading) {
-        setImportError(
-          'Archetypal skeletons are still loading. Retry in a second.',
-        );
-        setShowAnalysisModal(false);
-        setShowImportModal(true);
-        return;
+      // Fetch skeletons directly if React Query hasn't finished yet (avoids stale closure errors on rapid format switch).
+      let allSkeletons = analysisSkeletons as AnalysisSkeleton[];
+      if (isSkeletonsLoading || allSkeletons.length === 0) {
+        const { data: fetchedSkeletons, error: skelError } = await supabase
+          .from('archetypal_skeletons')
+          .select('*')
+          .eq('set_code', targetSet)
+          .eq('format', targetFormat);
+        if (isStale()) return false;
+        if (skelError) {
+          throw new Error(
+            `Failed to load archetypal skeletons: ${skelError.message}`,
+          );
+        }
+        allSkeletons = (fetchedSkeletons || []) as AnalysisSkeleton[];
       }
 
-      const allSkeletons = analysisSkeletons as AnalysisSkeleton[];
       const analysisPool = allSkeletons.filter(
         (s) => !s.is_alternative && (s.sample_size || 0) >= 20,
       );
 
       if (analysisPool.length === 0) {
-        setImportError(`No skeletons available for ${analysisFormat}.`);
-        setShowAnalysisModal(false);
-        setShowImportModal(true);
-        return;
+        const formatLabel =
+          FORMAT_OPTIONS.find((f) => f.value === targetFormat)?.label ||
+          targetFormat;
+        setImportError(
+          `No trophy skeletons available yet for ${formatLabel} in ${targetSet}.`,
+        );
+        return false;
       }
 
       const uniqueNames = [
@@ -453,15 +499,18 @@ export function useDeckAnalysis({
         ),
       ];
       const { metaByName, canonicalByName } = await fetchDeckMeta(
-        activeSet,
+        targetSet,
         uniqueNames,
       );
+      if (isStale()) return false;
+
       const statByName = await fetchCardStats(
-        activeSet,
+        targetSet,
         uniqueNames,
-        analysisFormat,
+        targetFormat,
         canonicalByName,
       );
+      if (isStale()) return false;
 
       const bestMatch = detectArchetypeFromColors(
         parsedDeck.mainCards,
@@ -471,9 +520,7 @@ export function useDeckAnalysis({
 
       if (!bestMatch) {
         setImportError('Could not detect a matching archetype.');
-        setShowAnalysisModal(false);
-        setShowImportModal(true);
-        return;
+        return false;
       }
 
       const userNonLandQtyMap = buildUserNonLandQtyMap(
@@ -489,18 +536,19 @@ export function useDeckAnalysis({
 
       const [localWrByName, avgWr] = await Promise.all([
         fetchLocalCardWr(
-          activeSet,
+          targetSet,
           uniqueNames,
-          analysisFormat,
+          targetFormat,
           matchedSkeleton.archetype_name,
           canonicalByName,
         ),
         fetchArchetypeAndGlobalAvgWr(
-          activeSet,
-          analysisFormat,
+          targetSet,
+          targetFormat,
           matchedSkeleton.archetype_name,
         ),
       ]);
+      if (isStale()) return false;
 
       const canonicalNameOf = (inputName: string): string =>
         canonicalByName[inputName] || inputName;
@@ -530,10 +578,11 @@ export function useDeckAnalysis({
         ),
       ];
       const pairRows = await fetchSynergyRows(
-        activeSet,
+        targetSet,
         synergyLookupNames,
-        analysisFormat,
+        targetFormat,
       );
+      if (isStale()) return false;
 
       const analysis = computeAnalysis({
         parsedDeck,
@@ -545,13 +594,26 @@ export function useDeckAnalysis({
         globalAvgWr: avgWr.globalAvgWr,
         pairRows,
         matchedSkeleton,
-        format: analysisFormat,
+        format: targetFormat,
         canonicalByName,
       });
 
       setDeckAnalysis(analysis);
+      persistDeckAnalysis(targetStorageKey, analysis);
+      return true;
+    } catch (err) {
+      if (!isStale()) {
+        setImportError(
+          err instanceof Error
+            ? err.message
+            : 'Deck analysis failed. Please try again.',
+        );
+      }
+      return false;
     } finally {
-      setIsAnalyzingDeck(false);
+      if (!isStale()) {
+        setIsAnalyzingDeck(false);
+      }
     }
   };
 
@@ -564,12 +626,6 @@ export function useDeckAnalysis({
       deckAnalysis.format,
       Boolean(deckAnalysis.matchedIsAlternative),
     );
-    setShowAnalysisModal(false);
-  };
-
-  const openLastDeck = () => {
-    if (!deckAnalysis) return;
-    setShowAnalysisModal(true);
   };
 
   // ── Computed values ──────────────────────────────────────────────────────
@@ -647,8 +703,6 @@ export function useDeckAnalysis({
 
   return {
     // State
-    showImportModal,
-    showAnalysisModal,
     deckImportText,
     importError,
     isAnalyzingDeck,
@@ -670,12 +724,9 @@ export function useDeckAnalysis({
     // Actions
     setDeckImportText,
     setAnalysisFormat,
-    setShowImportModal,
-    setShowAnalysisModal,
+    clearImportError,
     setZoomedCardName,
-    openImportModal,
     runDeckAnalysis,
     openMatchedArchetype,
-    openLastDeck,
   };
 }

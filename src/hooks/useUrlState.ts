@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 
 interface UrlStateConfig {
   set?: string;
@@ -8,6 +8,16 @@ interface UrlStateConfig {
   deck?: string;
 }
 
+const safeDecodeParam = (value: string): string => {
+  // Backward-compatible with legacy double-encoded links; never throws on malformed %.
+  try {
+    const decoded = decodeURIComponent(value);
+    return decoded;
+  } catch {
+    return value;
+  }
+};
+
 /**
  * Hook to sync app state with URL query parameters
  * Allows sharing links with specific state
@@ -16,47 +26,52 @@ export function useUrlState(
   state: UrlStateConfig,
   onStateFromUrl: (state: UrlStateConfig) => void
 ) {
-  // Read URL params on mount
+  const hasHydratedRef = useRef(false);
+  const { set, format, tab, card, deck } = state;
+
+  // Read URL params on mount (before first write-back)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlState: UrlStateConfig = {};
 
-    const set = params.get('set');
-    const format = params.get('format');
-    const tab = params.get('tab');
-    const card = params.get('card');
-    const deck = params.get('deck');
+    const urlSet = params.get('set');
+    const urlFormat = params.get('format');
+    const urlTab = params.get('tab');
+    const urlCard = params.get('card');
+    const urlDeck = params.get('deck');
 
-    if (set) urlState.set = set;
-    if (format) urlState.format = format;
-    if (tab) urlState.tab = tab;
-    if (card) urlState.card = decodeURIComponent(card);
-    if (deck) urlState.deck = decodeURIComponent(deck);
+    if (urlSet) urlState.set = urlSet;
+    if (urlFormat) urlState.format = urlFormat;
+    if (urlTab) urlState.tab = urlTab;
+    if (urlCard) urlState.card = safeDecodeParam(urlCard);
+    if (urlDeck) urlState.deck = safeDecodeParam(urlDeck);
 
-    // Only call if we have URL params
     if (Object.keys(urlState).length > 0) {
       onStateFromUrl(urlState);
     }
+    hasHydratedRef.current = true;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only on mount
 
   // Update URL when state changes (without triggering navigation)
   const updateUrl = useCallback(() => {
+    if (!hasHydratedRef.current) return;
     const params = new URLSearchParams();
 
-    if (state.set) params.set('set', state.set);
-    if (state.format) params.set('format', state.format);
-    if (state.tab) params.set('tab', state.tab);
-    if (state.card) params.set('card', encodeURIComponent(state.card));
-    if (state.deck) params.set('deck', encodeURIComponent(state.deck));
+    if (set) params.set('set', set);
+    if (format) params.set('format', format);
+    if (tab) params.set('tab', tab);
+    if (card) params.set('card', card);
+    if (deck) params.set('deck', deck);
 
     const newUrl = params.toString()
       ? `${window.location.pathname}?${params.toString()}`
       : window.location.pathname;
 
-    // Use replaceState to avoid polluting browser history
-    window.history.replaceState({}, '', newUrl);
-  }, [state]);
+    if (`${window.location.pathname}${window.location.search}` !== newUrl) {
+      window.history.replaceState({}, '', newUrl);
+    }
+  }, [set, format, tab, card, deck]);
 
   useEffect(() => {
     updateUrl();
@@ -66,14 +81,14 @@ export function useUrlState(
   const getShareableUrl = useCallback(() => {
     const params = new URLSearchParams();
 
-    if (state.set) params.set('set', state.set);
-    if (state.format) params.set('format', state.format);
-    if (state.tab) params.set('tab', state.tab);
-    if (state.card) params.set('card', encodeURIComponent(state.card));
-    if (state.deck) params.set('deck', encodeURIComponent(state.deck));
+    if (set) params.set('set', set);
+    if (format) params.set('format', format);
+    if (tab) params.set('tab', tab);
+    if (card) params.set('card', card);
+    if (deck) params.set('deck', deck);
 
     return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
-  }, [state]);
+  }, [set, format, tab, card, deck]);
 
   return { getShareableUrl };
 }

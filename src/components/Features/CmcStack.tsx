@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { getCardImage } from '../../utils/helpers';
 import CardImage from '../Common/CardImage';
@@ -19,9 +19,52 @@ interface CmcStackProps {
     stackOverlap?: string;
     /** Libellé d'en-tête optionnel (par défaut = cmc). Ex: "Lands". */
     label?: React.ReactNode;
-    /** Badges optionnels en haut à gauche de la carte (seule zone visible dans la pile). */
+    /** Badges optionnels en haut à droite de la carte (garde le titre lisible dans la pile). */
     renderBadges?: (card: SkeletonCard) => React.ReactNode;
 }
+
+const StackCardButton: React.FC<{
+    card: SkeletonCard & { count: number };
+    onCardSelect: (card: SkeletonCard) => void;
+    renderBadges?: (card: SkeletonCard) => React.ReactNode;
+}> = ({ card, onCardSelect, renderBadges }) => {
+    const [imgFailed, setImgFailed] = useState(false);
+
+    return (
+        <button
+            type="button"
+            onClick={() => onCardSelect(card)}
+            aria-label={card.count > 1 ? `${card.count}x ${card.name}` : card.name}
+            className="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.4)] border border-slate-700/40 bg-slate-900 group"
+        >
+            {imgFailed ? (
+                <div className="w-full h-full flex items-start p-2 bg-slate-900/95">
+                    <span className="text-left text-[11px] font-bold text-slate-200 leading-tight line-clamp-3">
+                        {card.name}
+                    </span>
+                </div>
+            ) : (
+                <CardImage
+                    src={getCardImage(card.name)}
+                    alt=""
+                    onFinalError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover"
+                />
+            )}
+
+            {(renderBadges || card.count > 1) && (
+                <div className="absolute top-1 right-1 flex items-center gap-0.5 z-[60]">
+                    {renderBadges && renderBadges(card)}
+                    {card.count > 1 && (
+                        <span className="bg-indigo-600 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-lg border border-indigo-300/40">
+                            {card.count}
+                        </span>
+                    )}
+                </div>
+            )}
+        </button>
+    );
+};
 
 export const CmcStack: React.FC<CmcStackProps> = ({ cmc, cards, onCardSelect, stackOverlap = '-135%', label, renderBadges }) => {
     const grouped = useMemo(() => {
@@ -63,29 +106,11 @@ export const CmcStack: React.FC<CmcStackProps> = ({ cmc, cards, onCardSelect, st
                             transition: { type: "spring", stiffness: 400, damping: 22 }
                         }}
                     >
-                        <button
-                            onClick={() => onCardSelect(card)}
-                            className="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.4)] border border-slate-700/40 bg-slate-900 group"
-                        >
-                            <CardImage
-                                src={getCardImage(card.name)}
-                                alt={card.name}
-                                className="w-full h-full object-cover"
-                            />
-
-                            {renderBadges && (
-                                <div className="absolute top-1 left-1 flex gap-0.5 z-[60]">
-                                    {renderBadges(card)}
-                                </div>
-                            )}
-
-                            {card.count > 1 && (
-                                <div className="absolute top-1 right-1 bg-indigo-600 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-lg border border-indigo-300/40 z-[60]">
-                                    {card.count}
-                                </div>
-                            )}
-
-                        </button>
+                        <StackCardButton
+                            card={card}
+                            onCardSelect={onCardSelect}
+                            renderBadges={renderBadges}
+                        />
                     </motion.div>
                 ))}
             </div>

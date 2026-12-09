@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingDown, TrendingUp } from 'lucide-react';
 import { ManaIcons } from '../../Common/ManaIcons';
 import CardImage from '../../Common/CardImage';
 import { getCardImage } from '../../../utils/helpers';
@@ -44,9 +44,9 @@ export const CompareSummary: React.FC<Props> = ({ rows, sideA, sideB, onSelect }
   if (gains.length + losses.length === 0) return null;
 
   const block = (title: string, list: CompareRow[], up: boolean) => (
-    <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 md:p-3">
+    <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/60 p-2.5 md:p-3">
       <h3 className={`mb-1.5 flex items-center gap-1.5 px-1.5 text-[10px] font-black uppercase tracking-widest ${up ? 'text-emerald-400' : 'text-rose-400'}`}>
-        <TrendingUp size={12} /> {title}
+        {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />} {title}
       </h3>
       {list.length > 0 ? (
         <ul className="space-y-0.5">{list.map(r => <Item key={r.key} row={r} up={up} onSelect={onSelect} />)}</ul>

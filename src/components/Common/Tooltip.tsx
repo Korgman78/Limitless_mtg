@@ -13,11 +13,6 @@ const LONG_PRESS_DELAY = 350; // ms before showing tooltip on mobile
 
 export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: positionProp = 'top', enabled = true }) => {
   const [isVisible, setIsVisible] = useState(false);
-
-  // If disabled, just render children
-  if (!enabled) {
-    return <>{children}</>;
-  }
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const [placement, setPlacement] = useState<'top' | 'bottom' | 'left'>('top');
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +23,10 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
   const isLongPressRef = useRef(false);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsVisible(false);
+      return;
+    }
     if (isVisible && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const tooltipWidth = 140;
@@ -56,7 +55,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
         });
       }
     }
-  }, [isVisible, positionProp]);
+  }, [enabled, isVisible, positionProp]);
 
   // Recadrage après mesure : le clamp ci-dessus suppose une largeur de 140px,
   // ce qui laisse déborder les bulles plus larges (textes explicatifs) sur les
@@ -143,6 +142,10 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
     isLongPressRef.current = false;
   }, []);
 
+  if (!enabled) {
+    return <>{children}</>;
+  }
+
   return (
     <>
       <div
@@ -151,6 +154,8 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
         onClick={handleClick}
         onMouseEnter={() => setIsVisible(true)}
         onMouseLeave={() => setIsVisible(false)}
+        onFocus={() => setIsVisible(true)}
+        onBlur={() => setIsVisible(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchMove}

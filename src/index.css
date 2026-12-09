@@ -2,6 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Dark color scheme for native controls & scrollbars */
+html {
+  color-scheme: dark;
+}
+
+/* Ensure custom-chevron selects never render a second native caret */
+select.appearance-none {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+/* Keep dev-only TanStack Query floating icon clear of the mobile bottom nav */
+@media (max-width: 767px) {
+  .tsqd-open-btn-container {
+    display: none !important;
+  }
+}
+
 /* Shimmer animation for skeleton loaders */
 @keyframes shimmer {
   100% {
@@ -20,4 +40,25 @@
 }
 .fade-in-soft {
   animation: fade-in-soft 150ms ease-out;
+}
+
+.no-scrollbar,
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-soft {
+    animation: none;
+  }
 }

@@ -29,6 +29,7 @@ export interface Card {
   gih_wr: number | null;
   alsa: number | null;
   img_count?: number;
+  win_rate_history?: number[] | null;
 }
 
 export interface ArchCard extends Card {
@@ -134,10 +135,10 @@ export interface CardDetailOverlayProps {
 
 export interface FormatComparisonProps {
   activeSet: string;
-  /** Ouvre la fiche carte (format actif de l'app). */
-  onCardClick?: (cardName: string) => void;
-  /** Ouvre le dashboard d'un archetype, par code couleurs (ex. « BU + Splash »). */
-  onArchetypeClick?: (colors: string) => void;
+  /** Opens card detail overlay in the compared format. */
+  onCardClick?: (cardName: string, format?: string) => void;
+  /** Opens archetype dashboard by color code (e.g. "BU + Splash") in the compared format. */
+  onArchetypeClick?: (colors: string, format?: string) => void;
 }
 
 export interface PressReviewProps {

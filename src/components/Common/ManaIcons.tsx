@@ -2,7 +2,7 @@ import React from 'react';
 import type { ManaIconsProps } from '../../types';
 
 export const ManaIcons: React.FC<ManaIconsProps> = ({ colors, size = "md", isSplash = false }) => {
-  const sizeClass = size === "lg" ? "w-6 h-6" : "w-5 h-5";
+  const sizeClass = size === "lg" ? "w-6 h-6" : size === "sm" ? "w-4 h-4" : "w-5 h-5";
   const cleanColors = (!colors) ? [] : colors.replace(/[^WUBRG]/g, '').split('');
 
   return (

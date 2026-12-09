@@ -235,11 +235,11 @@ interface UsePoolAnalysisProps {
 export function usePoolAnalysis({
   activeSet,
   activeFormat,
-  onFormatChange,
 }: UsePoolAnalysisProps) {
-  const [analysisFormat, setAnalysisFormat] = useState(activeFormat);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [showAnalysisModal, setShowAnalysisModal] = useState(false);
+  const canUsePool = isSealedFormat(activeFormat);
+  const [analysisFormat, setAnalysisFormat] = useState(
+    canUsePool ? activeFormat : 'ArenaDirect_Sealed',
+  );
   const [poolImportText, setPoolImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isAnalyzingPool, setIsAnalyzingPool] = useState(false);
@@ -258,16 +258,25 @@ export function usePoolAnalysis({
   const [isAnalyzingCustomDeck, setIsAnalyzingCustomDeck] = useState(false);
 
   const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const customRequestIdRef = useRef(0);
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
 
   const storageKey = useMemo(
-    () => `pool-test-panel:${activeSet}:${activeFormat}`,
-    [activeSet, activeFormat],
+    () => `pool-test-panel:${activeSet}:${analysisFormat}`,
+    [activeSet, analysisFormat],
   );
-  const canUsePool = isSealedFormat(activeFormat);
+
+  const persistPoolCache = (key: string, cache: PoolAnalysisCache) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(cache));
+    } catch {
+      // Ignore cache write errors.
+    }
+  };
 
   useEffect(() => {
     if (!canUsePool) return;
@@ -275,13 +284,41 @@ export function usePoolAnalysis({
   }, [activeFormat, canUsePool]);
 
   useEffect(() => {
+    requestIdRef.current += 1;
+    customRequestIdRef.current += 1;
+    setIsAnalyzingPool(false);
+    setIsAnalyzingCustomDeck(false);
+    setPoolOptimizationProgress(null);
+    setPoolPreview(null);
+    setImportError(null);
+    setCustomDeckError(null);
+    setShowCustomDeckModal(false);
+
+    if (!activeSet) {
+      setPoolAnalysis(null);
+      setSelectedBuildIndex(0);
+      setSelectedTab('build');
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(storageKey);
-      if (!raw) return;
+      if (!raw) {
+        setPoolAnalysis(null);
+        setSelectedBuildIndex(0);
+        setSelectedTab('build');
+        return;
+      }
       const parsed = JSON.parse(raw) as PoolAnalysisCache;
       const isCurrent = parsed?.cacheVersion === POOL_ANALYSIS_CACHE_VERSION;
-      if (!isCurrent || !parsed?.result?.builds?.length) {
+      const matchesScope =
+        (!parsed?.result?.setCode || parsed.result.setCode === activeSet) &&
+        (!parsed?.result?.format || parsed.result.format === analysisFormat);
+      if (!isCurrent || !matchesScope || !parsed?.result?.builds?.length) {
         localStorage.removeItem(storageKey);
+        setPoolAnalysis(null);
+        setSelectedBuildIndex(0);
+        setSelectedTab('build');
         return;
       }
       const hydrated: PoolAnalysisCache = {
@@ -297,57 +334,48 @@ export function usePoolAnalysis({
         hydrated.selectedTab === 'user' && hydrated.userDeckBuild ? 'user' : 'build',
       );
     } catch {
-      // Ignore cache parse errors.
+      setPoolAnalysis(null);
+      setSelectedBuildIndex(0);
+      setSelectedTab('build');
     }
-  }, [storageKey]);
+  }, [storageKey, activeSet, analysisFormat]);
 
-  useEffect(() => {
-    try {
-      if (!poolAnalysis) return;
-      const payload: PoolAnalysisCache = {
-        ...poolAnalysis,
-        selectedBuildIndex,
-        selectedTab,
-      };
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-    } catch {
-      // Ignore cache write errors.
-    }
-  }, [storageKey, poolAnalysis, selectedBuildIndex, selectedTab]);
+  const clearImportError = () => setImportError(null);
 
-  const openImportModal = () => {
-    setPoolImportText('');
-    setImportError(null);
+  const cancelPoolAnalysis = () => {
+    requestIdRef.current += 1;
+    setIsAnalyzingPool(false);
     setPoolOptimizationProgress(null);
-    setCustomDeckError(null);
-    setShowCustomDeckModal(false);
-    setAnalysisFormat(canUsePool ? activeFormat : 'ArenaDirect_Sealed');
-    setShowImportModal(true);
+    setPoolPreview(null);
   };
 
-  const openLastPool = () => {
-    if (!poolAnalysis) return;
-    setShowAnalysisModal(true);
-  };
-
-  const runPoolAnalysis = async () => {
+  const runPoolAnalysis = async (): Promise<boolean> => {
     setImportError(null);
+    if (!activeSet) {
+      setImportError('Select a set before analyzing a sealed pool.');
+      return false;
+    }
     if (!poolImportText.trim()) {
       setImportError('Paste a valid MTGA sealed pool before analyzing.');
-      return;
+      return false;
     }
+
+    const myRequestId = ++requestIdRef.current;
+    const targetSet = activeSet;
+    const targetFormat = analysisFormat;
+    const targetStorageKey = `pool-test-panel:${targetSet}:${targetFormat}`;
+    const isStale = () =>
+      !mountedRef.current || requestIdRef.current !== myRequestId;
 
     setIsAnalyzingPool(true);
     setPoolOptimizationProgress(null);
     setPoolPreview(null);
-    setShowImportModal(false);
-    setShowAnalysisModal(true);
 
-    // Apercu du pool pendant le calcul (non bloquant).
+    // Non-blocking pool preview while optimization runs.
     const poolNames = parsePoolNames(poolImportText);
-    void fetchPoolMetaByName(activeSet, poolNames.map((c) => c.name))
+    void fetchPoolMetaByName(targetSet, poolNames.map((c) => c.name))
       .then((meta) => {
-        if (mountedRef.current) setPoolPreview(buildPoolPreview(poolNames, meta));
+        if (!isStale()) setPoolPreview(buildPoolPreview(poolNames, meta));
       })
       .catch(() => {});
 
@@ -356,22 +384,25 @@ export function usePoolAnalysis({
         body: {
           action: 'submit',
           async: true,
-          setCode: activeSet,
-          format: analysisFormat,
+          setCode: targetSet,
+          format: targetFormat,
           poolText: poolImportText,
         },
       });
 
-      const submitTimeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(
+      let submitTimerId: ReturnType<typeof setTimeout> | null = null;
+      const submitTimeoutPromise = new Promise<never>((_, reject) => {
+        submitTimerId = setTimeout(
           () => reject(new Error('Pool analysis submit timed out (25s). Try again.')),
           POOL_ANALYSIS_TIMEOUT_MS,
-        ),
-      );
+        );
+      });
 
-      const { data: submitData, error: submitError } = await Promise.race([submitPromise, submitTimeoutPromise]);
+      const { data: submitData, error: submitError } = await Promise.race([submitPromise, submitTimeoutPromise]).finally(() => {
+        if (submitTimerId != null) clearTimeout(submitTimerId);
+      });
 
-      if (!mountedRef.current) return;
+      if (isStale()) return false;
 
       if (submitError) {
         const msg = await readFunctionError(submitError, 'Pool analysis submit failed.');
@@ -406,11 +437,12 @@ export function usePoolAnalysis({
 
         const startedAt = Date.now();
         // Poll job status until done/failed/timeout.
-        while (mountedRef.current) {
+        while (!isStale()) {
           if (Date.now() - startedAt > POOL_ANALYSIS_JOB_TIMEOUT_MS) {
             throw new Error('Pool analysis timed out while optimizing (90s). Try again.');
           }
           await new Promise((resolve) => setTimeout(resolve, POOL_ANALYSIS_JOB_POLL_MS));
+          if (isStale()) return false;
 
           const { data: statusData, error: statusError } = await supabase.functions.invoke('sealed-optimizer', {
             body: {
@@ -419,7 +451,7 @@ export function usePoolAnalysis({
             },
           });
 
-          if (!mountedRef.current) return;
+          if (isStale()) return false;
 
           if (statusError) {
             throw new Error(await readFunctionError(statusError, 'Pool analysis polling failed.'));
@@ -443,6 +475,8 @@ export function usePoolAnalysis({
         }
       }
 
+      if (isStale()) return false;
+
       if (!data?.result?.builds?.length) {
         throw new Error('Pool analysis failed.');
       }
@@ -459,9 +493,9 @@ export function usePoolAnalysis({
           ]),
         ),
       ];
-      const metaByName = await fetchPoolMetaByName(activeSet, allNames);
+      const metaByName = await fetchPoolMetaByName(targetSet, allNames);
 
-      if (!mountedRef.current) return;
+      if (isStale()) return false;
 
       const cache: PoolAnalysisCache = {
         cacheVersion: POOL_ANALYSIS_CACHE_VERSION,
@@ -477,18 +511,20 @@ export function usePoolAnalysis({
       setSelectedBuildIndex(0);
       setSelectedTab('build');
       setPoolOptimizationProgress(null);
+      persistPoolCache(targetStorageKey, cache);
+      return true;
     } catch (err) {
-      if (!mountedRef.current) return;
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Pool analysis failed. Try again.';
-      setImportError(message);
-      setPoolOptimizationProgress(null);
-      setShowAnalysisModal(false);
-      setShowImportModal(true);
+      if (!isStale()) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Pool analysis failed. Try again.';
+        setImportError(message);
+        setPoolOptimizationProgress(null);
+      }
+      return false;
     } finally {
-      if (mountedRef.current) {
+      if (!isStale()) {
         setIsAnalyzingPool(false);
       }
     }
@@ -499,6 +535,11 @@ export function usePoolAnalysis({
     const safe = Math.max(0, Math.min(index, poolAnalysis.result.builds.length - 1));
     setSelectedBuildIndex(safe);
     setSelectedTab('build');
+    persistPoolCache(storageKey, {
+      ...poolAnalysis,
+      selectedBuildIndex: safe,
+      selectedTab: 'build',
+    });
   };
 
   const openBuildArchetype = (onMatchedArchetype: (archetypeName: string, format: string, isAlternative: boolean) => void) => {
@@ -509,23 +550,25 @@ export function usePoolAnalysis({
         : poolAnalysis.result.builds[selectedBuildIndex];
     if (!build) return;
     const archetype = build.mainColors.join('');
-    if (analysisFormat !== activeFormat && onFormatChange) {
-      onFormatChange(analysisFormat);
-    }
-    onMatchedArchetype(archetype, analysisFormat, false);
-    setShowAnalysisModal(false);
+    const targetFormat = poolAnalysis.result.format || analysisFormat;
+    onMatchedArchetype(archetype, targetFormat, false);
   };
 
-  const openCustomDeckModal = () => {
+  const openCustomDeckModal = (prefillText?: string) => {
     if (!poolAnalysis) return;
     setCustomDeckError(null);
-    setCustomDeckText('');
+    setCustomDeckText(prefillText ?? '');
     setShowCustomDeckModal(true);
   };
 
   const selectUserDeckTab = () => {
     if (!poolAnalysis?.userDeckBuild) return;
     setSelectedTab('user');
+    persistPoolCache(storageKey, {
+      ...poolAnalysis,
+      selectedBuildIndex,
+      selectedTab: 'user',
+    });
   };
 
   const runCustomDeckScore = async () => {
@@ -535,17 +578,28 @@ export function usePoolAnalysis({
       setCustomDeckError('Paste a valid decklist before testing.');
       return;
     }
+
+    const myCustomId = ++customRequestIdRef.current;
+    const targetSet = activeSet;
+    const targetFormat = poolAnalysis.result.format || analysisFormat;
+    const targetStorageKey = storageKey;
+    const basePoolAnalysis = poolAnalysis;
+    const isStale = () =>
+      !mountedRef.current || customRequestIdRef.current !== myCustomId;
+
     setIsAnalyzingCustomDeck(true);
     try {
       const { data, error } = await supabase.functions.invoke('sealed-optimizer', {
         body: {
           action: 'score_custom_deck',
-          setCode: activeSet,
-          format: analysisFormat,
+          setCode: targetSet,
+          format: targetFormat,
           deckText: customDeckText,
-          scoreWeights: poolAnalysis.result.weightsApplied,
+          scoreWeights: basePoolAnalysis.result.weightsApplied,
         },
       });
+      if (isStale()) return;
+
       if (error) {
         throw new Error(await readFunctionError(error, 'Custom deck scoring failed.'));
       }
@@ -561,25 +615,33 @@ export function usePoolAnalysis({
       }
 
       const mergedMeta: Record<string, PoolCardMeta> = {
-        ...poolAnalysis.metaByName,
+        ...basePoolAnalysis.metaByName,
         ...(payload.metaByName || {}),
       };
 
-      setPoolAnalysis({
-        ...poolAnalysis,
+      const updated: PoolAnalysisCache = {
+        ...basePoolAnalysis,
         metaByName: mergedMeta,
         userDeckBuild: payload.build,
+        selectedBuildIndex,
         selectedTab: 'user',
-      });
+      };
+
+      setPoolAnalysis(updated);
       setSelectedTab('user');
       setShowCustomDeckModal(false);
       setCustomDeckText('');
+      persistPoolCache(targetStorageKey, updated);
     } catch (err) {
-      setCustomDeckError(
-        err instanceof Error ? err.message : 'Custom deck scoring failed.',
-      );
+      if (!isStale()) {
+        setCustomDeckError(
+          err instanceof Error ? err.message : 'Custom deck scoring failed.',
+        );
+      }
     } finally {
-      setIsAnalyzingCustomDeck(false);
+      if (!isStale()) {
+        setIsAnalyzingCustomDeck(false);
+      }
     }
   };
 
@@ -587,13 +649,10 @@ export function usePoolAnalysis({
     canUsePool,
     analysisFormat,
     setAnalysisFormat,
-    showImportModal,
-    setShowImportModal,
-    showAnalysisModal,
-    setShowAnalysisModal,
     poolImportText,
     setPoolImportText,
     importError,
+    clearImportError,
     isAnalyzingPool,
     poolOptimizationProgress,
     poolPreview,
@@ -608,9 +667,8 @@ export function usePoolAnalysis({
     setCustomDeckText,
     customDeckError,
     isAnalyzingCustomDeck,
-    openImportModal,
-    openLastPool,
     runPoolAnalysis,
+    cancelPoolAnalysis,
     openCustomDeckModal,
     runCustomDeckScore,
     selectUserDeckTab,

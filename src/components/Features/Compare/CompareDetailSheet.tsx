@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, X } from 'lucide-react';
 import { ManaIcons } from '../../Common/ManaIcons';
@@ -35,18 +35,34 @@ export const CompareDetailSheet: React.FC<Props> = ({ row: r, settings: s, domai
   const kind = valueKind(s);
   const tone = shiftTone(r.shift);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const side = (which: 'a' | 'b') => {
     const v = which === 'a' ? r.a : r.b;
+    const raw = which === 'a' ? r.rawA : r.rawB;
     const games = which === 'a' ? r.gamesA : r.gamesB;
     return (
-      <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           {which === 'a'
-            ? <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            : <span className="h-2 w-2 rounded-full border-2 border-slate-400" />}
+            ? <span className="h-2 w-2 rounded-full bg-cyan-400" />
+            : <span className="h-2 w-2 rounded-full border-2 border-indigo-400 bg-slate-950" />}
           <span className="truncate">{sideLabel(s, which)}</span>
         </div>
-        <div className="mt-1 text-lg font-black tabular-nums text-white">{fmtValue(v, kind)}</div>
+        <div className="mt-1 flex items-baseline gap-2">
+          <span className={`text-lg font-black tabular-nums ${which === 'a' ? 'text-cyan-200' : 'text-indigo-200'}`}>
+            {fmtValue(v, kind)}
+          </span>
+          {raw != null && (
+            <span className="text-xs font-semibold tabular-nums text-slate-400">({raw.toFixed(1)}%)</span>
+          )}
+        </div>
         <div className="text-[11px] text-slate-500">
           {games !== null && <>{fmtGames(games)} {r.kind === 'card' ? 'games in hand' : 'games'}</>}
         </div>
@@ -62,6 +78,7 @@ export const CompareDetailSheet: React.FC<Props> = ({ row: r, settings: s, domai
     >
       <motion.div
         role="dialog"
+        aria-modal="true"
         aria-label={r.label}
         className="w-full rounded-t-2xl border-t border-slate-700 bg-slate-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
         initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}

@@ -10,9 +10,9 @@ const STORAGE_KEY = 'limitless-coach-marks';
 
 const DEFAULT_COACH_MARKS: Record<string, string> = {
   // CardDetailOverlay hint
-  'deck-wr-point': 'Ce point indique le winrate du deck. Appuyez pour plus de détails.',
+  'deck-wr-point': 'This point shows the deck win rate. Tap for more details.',
   // Sparkline hint
-  'sparkline-longpress': 'Appuyez longuement pour voir les détails de tendance',
+  'sparkline-longpress': 'Long-press to view trend details',
 };
 
 export function useCoachMarks() {

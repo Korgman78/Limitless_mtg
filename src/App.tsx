@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  Search, Layers, Zap, ChevronRight, ArrowUpDown,
-  X, Repeat, Newspaper, ArrowUp, RefreshCw, TrendingUp, TrendingDown, Network, Trophy, Activity, BookOpen, Anchor, Link2, Crosshair
+  Search, Layers, Zap, ChevronRight, ArrowUpDown, SlidersHorizontal,
+  X, Repeat, Newspaper, ArrowUp, RefreshCw, TrendingUp, TrendingDown, Network, Trophy, Activity, BookOpen, Anchor, Link2, Crosshair, FlaskConical, LayoutGrid, Swords
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,8 +38,9 @@ import { areColorsEqual, extractColors, normalizeRarity, getDeltaStyle, getCardI
 import { ManaIcons, ErrorBanner, Skeleton, CardSkeleton, DeckSkeleton, CoachMarkWrapper, CardImage, NicheBadge } from './components/Common';
 import { TrendIndicator } from './components/Charts/TrendIndicator';
 import { MetagamePieChart, PairBreakdownChart, Sparkline } from './components/Charts';
-import { ArchetypeDashboard, CardDetailOverlay, MatrixViewOverlay, CardSynergiesOverlay, SwipeableOverlay, GuideOverlay } from './components/Overlays';
-import { FormatComparison, PressReview, FormatBlueprint, TrophyDecks } from './components/Features';
+import { ArchetypeDashboard, CardDetailOverlay, MatrixViewOverlay, CardSynergiesOverlay, SwipeableOverlay, GuideOverlay, CommandPalette } from './components/Overlays';
+import { DraftPracticeOverlay } from './components/Overlays/DraftPracticeOverlay';
+import { FormatComparison, PressReview, FormatBlueprint, TrophyDecks, DeckLab, type LabMode } from './components/Features';
 import { MetagamePulsePopup } from './components/Features/MetagamePulse/MetagamePulsePopup';
 import { SearchAutocomplete } from './components/Common';
 
@@ -51,55 +52,142 @@ interface SidebarProps {
   onOpenGuide: () => void;
 }
 
-const Sidebar = React.memo<SidebarProps>(({ activeTab, onTabChange, onPrefetch, onOpenGuide }) => (
-  <nav className="hidden md:flex flex-col w-64 bg-slate-900 border-r border-slate-800 p-4 flex-shrink-0">
-    <div className="mb-8 px-2">
-      <h1 className="text-2xl font-black tracking-tighter bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">LIMITLESS</h1>
-      <p className="text-xs text-slate-500 font-medium tracking-wide">MTG LIMITED ANALYTICS</p>
-    </div>
-    <div className="space-y-2">
-      <button onMouseEnter={() => onPrefetch('decks')} onClick={() => onTabChange('decks')} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all ${activeTab === 'decks' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/50 font-bold' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Layers size={20} strokeWidth={2.5} /> <span>Metagame Breakdown</span>
-      </button>
-      <button onMouseEnter={() => onPrefetch('cards')} onClick={() => onTabChange('cards')} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all ${activeTab === 'cards' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/50 font-bold' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Zap size={20} strokeWidth={2.5} /> <span>Cards Ratings</span>
-      </button>
-      <button onMouseEnter={() => onPrefetch('compare')} onClick={() => onTabChange('compare')} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all ${activeTab === 'compare' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/50 font-bold' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Repeat size={20} strokeWidth={2.5} /> <span>Compare</span>
-      </button>
-      <button onMouseEnter={() => onPrefetch('trophies')} onClick={() => onTabChange('trophies')} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all ${activeTab === 'trophies' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/50 font-bold' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Trophy size={20} strokeWidth={2.5} /> <span>Trophy Decks</span>
-      </button>
-      <button onMouseEnter={() => onPrefetch('press')} onClick={() => onTabChange('press')} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all ${activeTab === 'press' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/50 font-bold' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Newspaper size={20} strokeWidth={2.5} /> <span>Press Review</span>
-      </button>
-    </div>
-    <div className="mt-auto pt-6 space-y-4">
-      {/* App guide — opens the feature walkthrough popup */}
-      <button
-        onClick={onOpenGuide}
-        className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-700/70 bg-slate-800/40 px-3 py-2.5 text-slate-300 transition-all hover:border-indigo-500/50 hover:bg-indigo-500/10 hover:text-indigo-300"
-      >
-        <BookOpen size={18} strokeWidth={2.5} className="text-indigo-400 transition-transform group-hover:scale-110" />
-        <span className="text-sm font-bold">Guide</span>
-        <span className="ml-auto text-[10px] font-medium text-slate-500 group-hover:text-indigo-400/70">How it works</span>
-      </button>
+const VALID_TABS = new Set(['decks', 'cards', 'compare', 'trophies', 'lab', 'practice', 'press']);
 
-      <div className="border-t border-slate-800 pt-4 text-[10px] text-slate-500 leading-relaxed px-2">
-        <p className="mb-2">
-          <span className="font-bold text-slate-400 uppercase">Credits:</span> Data sourced from <a href="https://www.17lands.com" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">17lands.com</a>. Don't forget to play with <a href="https://www.17lands.com/getting_started" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">their tracker</a> on!
-        </p>
-        <p>
-          Limitless is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
-        </p>
+const Sidebar = React.memo<SidebarProps>(({ activeTab, onTabChange, onPrefetch, onOpenGuide }) => {
+  type NavTheme = {
+    activeCard: string;
+    rail: string;
+    iconActive: string;
+    iconIdle: string;
+  };
+
+  const ANALYTICS_THEME: NavTheme = {
+    activeCard: 'bg-gradient-to-r from-indigo-500/20 via-indigo-500/12 to-cyan-500/12 border-indigo-400/50 shadow-[0_8px_24px_-14px_rgba(99,102,241,0.75)]',
+    rail: 'bg-gradient-to-b from-indigo-400 to-cyan-400',
+    iconActive: 'text-indigo-300',
+    iconIdle: 'text-indigo-400/85',
+  };
+
+  const NAV_THEMES: Record<string, NavTheme> = {
+    decks: ANALYTICS_THEME,
+    cards: ANALYTICS_THEME,
+    compare: ANALYTICS_THEME,
+    trophies: ANALYTICS_THEME,
+    lab: {
+      activeCard: 'bg-gradient-to-r from-indigo-500/20 via-indigo-500/12 to-emerald-500/15 border-indigo-400/50 shadow-[0_8px_24px_-14px_rgba(99,102,241,0.75)]',
+      rail: 'bg-gradient-to-b from-emerald-400 to-indigo-400',
+      iconActive: 'text-emerald-300',
+      iconIdle: 'text-emerald-400/90',
+    },
+    practice: {
+      activeCard: 'bg-gradient-to-r from-emerald-500/20 via-teal-500/12 to-indigo-500/12 border-emerald-400/50 shadow-[0_8px_24px_-14px_rgba(16,185,129,0.65)]',
+      rail: 'bg-gradient-to-b from-emerald-400 to-teal-400',
+      iconActive: 'text-teal-300',
+      iconIdle: 'text-teal-400/90',
+    },
+    press: {
+      activeCard: 'bg-gradient-to-r from-sky-500/20 via-indigo-500/12 to-indigo-500/10 border-sky-400/50 shadow-[0_8px_24px_-14px_rgba(56,189,248,0.6)]',
+      rail: 'bg-gradient-to-b from-sky-400 to-indigo-400',
+      iconActive: 'text-sky-300',
+      iconIdle: 'text-sky-400/85',
+    },
+  };
+
+  const navBtn = (tab: string, label: string, Icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>) => {
+    const isActive = activeTab === tab;
+    const theme = NAV_THEMES[tab] || NAV_THEMES.decks;
+    return (
+      <button
+        key={tab}
+        type="button"
+        aria-current={isActive ? 'page' : undefined}
+        onMouseEnter={() => onPrefetch(tab)}
+        onClick={() => onTabChange(tab)}
+        className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 ${
+          isActive
+            ? `${theme.activeCard} text-white font-bold`
+            : 'text-slate-200 border-slate-800/90 bg-slate-800/35 hover:bg-indigo-500/10 hover:border-indigo-400/40 hover:text-white font-semibold'
+        }`}
+      >
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className={`absolute left-0 top-2 bottom-2 w-1 rounded-r-full ${theme.rail}`}
+          />
+        )}
+        <Icon
+          size={19}
+          strokeWidth={isActive ? 2.5 : 2.1}
+          className={`${isActive ? theme.iconActive : theme.iconIdle} shrink-0`}
+        />
+        <span className="truncate">{label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <nav aria-label="Primary navigation" className="hidden md:flex flex-col w-64 bg-slate-900/95 border-r border-slate-800/90 p-4 flex-shrink-0">
+      <div className="mb-7 px-2">
+        <h1 className="text-2xl font-black tracking-tighter bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">LIMITLESS</h1>
+        <p className="text-xs text-slate-500 font-medium tracking-wide">MTG LIMITED ANALYTICS</p>
       </div>
-      <div className="flex gap-4 px-2 opacity-50 hover:opacity-100 transition-opacity">
-        <span className="text-[9px] text-slate-600">v1.4.0</span>
-        <span className="text-[9px] text-slate-600 font-mono uppercase tracking-tighter">Updated Daily</span>
+
+      <div className="space-y-5">
+        <div>
+          <p className="px-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Analytics</p>
+          <div className="space-y-1.5">
+            {navBtn('decks', 'Metagame Breakdown', Layers)}
+            {navBtn('cards', 'Cards Ratings', Zap)}
+            {navBtn('compare', 'Compare', Repeat)}
+            {navBtn('trophies', 'Trophy Decks', Trophy)}
+          </div>
+        </div>
+
+        <div>
+          <p className="px-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Workbench</p>
+          <div className="space-y-1.5">
+            {navBtn('lab', 'Deck & Sealed Lab', FlaskConical)}
+            {navBtn('practice', 'Draft Practice', Swords)}
+          </div>
+        </div>
+
+        <div>
+          <p className="px-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Community</p>
+          <div className="space-y-1.5">
+            {navBtn('press', 'Press Review', Newspaper)}
+          </div>
+        </div>
       </div>
-    </div>
-  </nav>
-));
+
+      <div className="mt-auto pt-6 space-y-4">
+        {/* App guide — opens the feature walkthrough popup */}
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-800/90 bg-slate-800/35 px-3 py-2.5 text-slate-200 transition-all hover:border-indigo-400/40 hover:bg-indigo-500/10 hover:text-white"
+        >
+          <BookOpen size={18} strokeWidth={2.5} className="text-violet-400 transition-transform group-hover:scale-110" />
+          <span className="text-sm font-bold">Guide</span>
+          <span className="ml-auto text-[10px] font-medium text-slate-500 group-hover:text-slate-300">How it works</span>
+        </button>
+
+        <div className="border-t border-slate-800 pt-4 text-[10px] text-slate-500 leading-relaxed px-2">
+          <p className="mb-2">
+            <span className="font-bold text-slate-400 uppercase">Credits:</span> Data sourced from <a href="https://www.17lands.com" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">17lands.com</a>. Don't forget to play with <a href="https://www.17lands.com/getting_started" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">their tracker</a> on!
+          </p>
+          <p>
+            Limitless is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+          </p>
+        </div>
+        <div className="flex gap-4 px-2 opacity-75 hover:opacity-100 transition-opacity">
+          <span className="text-[10px] text-slate-400">v1.5.0</span>
+          <span className="text-[10px] text-slate-400 font-mono uppercase tracking-tighter">Updated Daily</span>
+        </div>
+      </div>
+    </nav>
+  );
+});
 Sidebar.displayName = 'Sidebar';
 
 const DecksTabSkeleton: React.FC = () => (
@@ -223,9 +311,10 @@ export default function MTGLimitedApp(): React.ReactElement {
   // Données globales pour FormatBlueprint (indépendantes du filtre d'archétype sélectionné dans l'onglet Cards)
   const { data: globalCardsData, isLoading: globalCardsLoading } = useCards(activeSet, activeFormat, 'Global');
 
-  // Registre des URLs d'images CDN directes pour le set actif (alimente getCardImage).
+  // Registre des URLs d'images CDN directes + CMC pour le set actif (alimente getCardImage + filtre CMC).
   // Le re-render au chargement bascule les <img> du fallback API vers le CDN direct.
-  useCardImages(activeSet);
+  const { data: setCardCatalog } = useCardImages(activeSet);
+  const cmcByName = setCardCatalog?.cmcByName;
 
   const decks = decksData?.decks || [];
   const totalGames = decksData?.totalGames || 1;
@@ -258,6 +347,8 @@ export default function MTGLimitedApp(): React.ReactElement {
 
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);
   const [colorFilters, setColorFilters] = useState<string[]>([]);
+  const [cmcFilters, setCmcFilters] = useState<number[]>([]);
+  const [showMobileCardFilters, setShowMobileCardFilters] = useState<boolean>(false);
 
   // --- Flex cards filter (Cards tab) ---
   // Lazy: the cross-archetype query only runs after the first activation.
@@ -299,7 +390,47 @@ export default function MTGLimitedApp(): React.ReactElement {
   const [showSynergies, setShowSynergies] = useState<boolean>(false);
   const [showPulse, setShowPulse] = useState<boolean>(false);
   const [showGuide, setShowGuide] = useState<boolean>(false);
+  const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
+  const [showMoreSheet, setShowMoreSheet] = useState<boolean>(false);
+  const [requestedLabMode, setRequestedLabMode] = useState<LabMode | undefined>(undefined);
+  const [pendingTrophyArchetype, setPendingTrophyArchetype] = useState<{ name: string; isAlternative: boolean } | null>(null);
   const [pendingCardView, setPendingCardView] = useState<{ cardName: string; format: string } | null>(null);
+  const [pendingArchetypeView, setPendingArchetypeView] = useState<{ colors: string; format: string } | null>(null);
+  const [pendingDeckName, setPendingDeckName] = useState<string | null>(null);
+
+  // Global Ctrl+K / Cmd+K quick search shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Reset CMC filter when switching sets
+  useEffect(() => {
+    setCmcFilters([]);
+  }, [activeSet]);
+
+  // Guard against stale or malformed tab names from localStorage/URL
+  useEffect(() => {
+    if (!VALID_TABS.has(activeTab)) {
+      setActiveTab('decks');
+    }
+  }, [activeTab, setActiveTab]);
+
+  // Close mobile "More" drawer on Escape
+  useEffect(() => {
+    if (!showMoreSheet) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreSheet(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showMoreSheet]);
 
   // --- Error State ---
   const [error, setError] = useState<string | null>(null);
@@ -343,14 +474,13 @@ export default function MTGLimitedApp(): React.ReactElement {
       // Apply URL state on mount (URL takes priority over localStorage)
       if (urlState.set) setActiveSet(urlState.set);
       if (urlState.format) setActiveFormat(urlState.format);
-      if (urlState.tab) setActiveTab(urlState.tab);
+      if (urlState.tab && VALID_TABS.has(urlState.tab)) setActiveTab(urlState.tab);
       if (urlState.card) {
         // Defer card selection until cards are loaded
         setPendingCardView({ cardName: urlState.card, format: urlState.format || activeFormat });
       }
-      if (urlState.deck && decks.length > 0) {
-        const deck = decks.find(d => d.name === urlState.deck);
-        if (deck) setSelectedDeck(deck);
+      if (urlState.deck) {
+        setPendingDeckName(urlState.deck);
       }
     }
   );
@@ -362,7 +492,7 @@ export default function MTGLimitedApp(): React.ReactElement {
   useEffect(() => {
     if (!sharedDraft) return;
     if (sharedDraft.challenge.set) setActiveSet(sharedDraft.challenge.set);
-    setActiveTab('trophies');
+    setActiveTab('practice');
     clearSharedDraftFromUrl();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -382,28 +512,52 @@ export default function MTGLimitedApp(): React.ReactElement {
     }
   }, [error]);
 
-  // Handle pending card view from PressReview
+  // Handle pending deck deep-link (?deck=...) once decks finish loading
   useEffect(() => {
-    if (pendingCardView && cards.length > 0 && !cardsLoading && activeFormat === pendingCardView.format) {
-      // Normalize name: remove special chars, lowercase, trim
+    if (pendingDeckName && decks.length > 0 && !decksLoading) {
+      const deck = decks.find(d => d.name === pendingDeckName);
+      if (deck) setSelectedDeck(deck);
+      setPendingDeckName(null);
+    }
+  }, [pendingDeckName, decks, decksLoading]);
+
+  // Handle pending card view from PressReview or Compare (search globalCards first so archetypeFilter never breaks lookup)
+  useEffect(() => {
+    const pool = globalCards.length > 0 ? globalCards : cards;
+    const isBusy = globalCards.length > 0 ? globalCardsLoading : cardsLoading;
+    if (pendingCardView && pool.length > 0 && !isBusy && activeFormat === pendingCardView.format) {
       const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
       const searchName = normalize(pendingCardView.cardName);
 
-      // Try normalized match
-      let card = cards.find((c: Card) => normalize(c.name) === searchName);
+      let card = pool.find((c: Card) => normalize(c.name) === searchName);
       if (!card) {
-        // Try partial match
-        card = cards.find((c: Card) => normalize(c.name).includes(searchName) || searchName.includes(normalize(c.name)));
+        card = pool.find((c: Card) => normalize(c.name).includes(searchName) || searchName.includes(normalize(c.name)));
       }
       if (card) {
         setSelectedCard(card);
       }
-      // Always clear pending
       setPendingCardView(null);
     }
-  }, [pendingCardView, cards, activeFormat, cardsLoading]);
+  }, [pendingCardView, globalCards, globalCardsLoading, cards, activeFormat, cardsLoading]);
 
-  // Handler for viewing a card in a specific format from PressReview
+  // Handle pending archetype view from Compare in the exact compared format
+  useEffect(() => {
+    if (pendingArchetypeView && decks.length > 0 && !decksLoading && activeFormat === pendingArchetypeView.format) {
+      const targetColors = extractColors(pendingArchetypeView.colors);
+      const targetSplash = /splash/i.test(pendingArchetypeView.colors);
+      const deck =
+        decks.find((d) => d.colors === pendingArchetypeView.colors) ||
+        decks.find(
+          (d) =>
+            areColorsEqual(extractColors(d.colors), targetColors) &&
+            /splash/i.test(d.colors) === targetSplash,
+        );
+      if (deck) setSelectedDeck(deck);
+      setPendingArchetypeView(null);
+    }
+  }, [pendingArchetypeView, decks, decksLoading, activeFormat]);
+
+  // Handler for viewing a card in a specific format from PressReview or Compare
   const handleViewCardInFormat = (cardName: string, format: string) => {
     // Change format first if needed
     if (format !== activeFormat) {
@@ -413,6 +567,27 @@ export default function MTGLimitedApp(): React.ReactElement {
     setTimeout(() => {
       setPendingCardView({ cardName, format });
     }, 0);
+  };
+
+  const handleViewArchetypeInFormat = (colors: string, format?: string) => {
+    const targetFormat = format || activeFormat;
+    if (targetFormat !== activeFormat) {
+      setActiveFormat(targetFormat);
+      setTimeout(() => {
+        setPendingArchetypeView({ colors, format: targetFormat });
+      }, 0);
+      return;
+    }
+    const targetColors = extractColors(colors);
+    const targetSplash = /splash/i.test(colors);
+    const deck =
+      decks.find((d) => d.colors === colors) ||
+      decks.find(
+        (d) =>
+          areColorsEqual(extractColors(d.colors), targetColors) &&
+          /splash/i.test(d.colors) === targetSplash,
+      );
+    if (deck) setSelectedDeck(deck);
   };
 
   const filteredDecks = useMemo((): Deck[] => {
@@ -465,6 +640,14 @@ export default function MTGLimitedApp(): React.ReactElement {
       });
     }
 
+    if (cmcFilters.length > 0 && cmcByName) {
+      res = res.filter((c: Card) => {
+        const cmc = cmcByName[c.name];
+        if (cmc == null) return false;
+        return cmcFilters.some((f) => (f === 1 ? cmc <= 1 : f === 5 ? cmc >= 5 : cmc === f));
+      });
+    }
+
     // Filtre FLEX actif : tri fixe de la meilleure carte flex (score de Borda le
     // plus bas = meilleur combiné régularité + couverture) au moins bonne, quel
     // que soit le tri de colonne.
@@ -491,7 +674,7 @@ export default function MTGLimitedApp(): React.ReactElement {
 
       // TRI PAR TENDANCE (TREND)
       if (sortConfig.key === 'trend') {
-        const getTrend = (c: any) => {
+        const getTrend = (c: Card) => {
           if (!c.win_rate_history || c.win_rate_history.length < 2) return 0;
           return c.win_rate_history[c.win_rate_history.length - 1] - c.win_rate_history[0];
         };
@@ -511,12 +694,18 @@ export default function MTGLimitedApp(): React.ReactElement {
       return sortConfig.dir === 'asc' ? valA - valB : valB - valA;
     });
     return res;
-  }, [cards, debouncedSearchTerm, rarityFilter, colorFilters, sortConfig, flexActive, flexNames, flexScores, nicheActive, nicheByName]);
+  }, [cards, debouncedSearchTerm, rarityFilter, colorFilters, cmcFilters, cmcByName, sortConfig, flexActive, flexNames, flexScores, nicheActive, nicheByName]);
 
   // Reset lazy load when filters change
   useEffect(() => {
     setVisibleCardsCount(40);
-  }, [debouncedSearchTerm, rarityFilter, colorFilters, sortConfig, archetypeFilter, activeSet, activeFormat, flexActive, flexNames, nicheActive, nicheByName]);
+  }, [debouncedSearchTerm, rarityFilter, colorFilters, cmcFilters, sortConfig, archetypeFilter, activeSet, activeFormat, flexActive, flexNames, nicheActive, nicheByName]);
+
+  const activeMobileCardFilterCount =
+    (archetypeFilter !== 'Global' ? 1 : 0) +
+    colorFilters.length +
+    rarityFilter.length +
+    cmcFilters.length;
 
 
   // Scroll to top FAB visibility
@@ -532,9 +721,14 @@ export default function MTGLimitedApp(): React.ReactElement {
     return () => mainEl.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const scrollToTop = () => {
+  const scrollToTop = useCallback(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
+
+  const handleOpenGuide = useCallback(() => {
+    haptics.light();
+    setShowGuide(true);
+  }, []);
 
   // Refresh data function for pull-to-refresh
   const refreshData = async () => {
@@ -556,61 +750,54 @@ export default function MTGLimitedApp(): React.ReactElement {
 
   // Prefetch data on tab hover (reduces perceived latency)
   const prefetchTabData = useCallback((tab: string) => {
-    switch (tab) {
-      case 'cards':
-        // Prefetch cards if not already cached
-        queryClient.prefetchQuery({
-          queryKey: queryKeys.cards(activeSet, activeFormat, archetypeFilter),
-          staleTime: 5 * 60 * 1000, // 5 minutes
-        });
-        break;
-      case 'compare':
-        // Prefetch format comparison data
-        queryClient.prefetchQuery({
-          queryKey: queryKeys.formatComparison(activeSet, 'rarity'),
-          staleTime: 5 * 60 * 1000,
-        });
-        break;
-      case 'press':
-        // Prefetch articles (must use prefetchInfiniteQuery to match useInfiniteQuery)
-        queryClient.prefetchInfiniteQuery({
-          queryKey: queryKeys.articles('All'),
-          queryFn: async () => {
-            const dateLimit = new Date();
-            dateLimit.setDate(dateLimit.getDate() - 15);
-            const { data } = await supabase
-              .from('press_articles')
-              .select('*')
-              .order('published_at', { ascending: false })
-              .gte('published_at', dateLimit.toISOString());
-            return data || [];
-          },
-          initialPageParam: null,
-          staleTime: 5 * 60 * 1000,
-        });
-        break;
-      case 'decks':
-        // Prefetch decks
-        queryClient.prefetchQuery({
-          queryKey: queryKeys.decks(activeSet, activeFormat),
-          staleTime: 5 * 60 * 1000,
-        });
-        break;
-      case 'trophies':
-        // Prefetch skeletons
-        queryClient.prefetchQuery({
-          queryKey: queryKeys.skeletons(activeSet, activeFormat),
-          staleTime: 5 * 60 * 1000,
-        });
-        break;
+    if (tab === 'press') {
+      // Prefetch articles (must use prefetchInfiniteQuery to match useInfiniteQuery)
+      queryClient.prefetchInfiniteQuery({
+        queryKey: queryKeys.articles('All'),
+        queryFn: async () => {
+          const dateLimit = new Date();
+          dateLimit.setDate(dateLimit.getDate() - 15);
+          const { data } = await supabase
+            .from('press_articles')
+            .select('*')
+            .order('published_at', { ascending: false })
+            .gte('published_at', dateLimit.toISOString());
+          return data || [];
+        },
+        initialPageParam: null,
+        staleTime: 5 * 60 * 1000,
+      });
     }
-  }, [queryClient, activeSet, activeFormat, archetypeFilter]);
+  }, [queryClient]);
 
   // Tab change with haptic feedback (memoized for Sidebar)
   const handleTabChange = useCallback((tab: string) => {
     haptics.light();
+    setShowMoreSheet(false);
     setActiveTab(tab);
+    mainRef.current?.scrollTo({ top: 0 });
   }, [setActiveTab]);
+
+  const handleOpenDeckLab = useCallback((mode: LabMode) => {
+    setRequestedLabMode(mode);
+    handleTabChange('lab');
+  }, [handleTabChange]);
+
+  const handleLabModeConsumed = useCallback(() => {
+    setRequestedLabMode(undefined);
+  }, []);
+
+  const handleOpenArchetypeInTrophies = useCallback((archetypeName: string, format: string, isAlternative: boolean) => {
+    if (format && format !== activeFormat) {
+      setActiveFormat(format);
+    }
+    setPendingTrophyArchetype({ name: archetypeName, isAlternative });
+    handleTabChange('trophies');
+  }, [activeFormat, setActiveFormat, handleTabChange]);
+
+  const handleTrophyArchetypeConsumed = useCallback(() => {
+    setPendingTrophyArchetype(null);
+  }, []);
 
 
   const handleSort = (key: string) => {
@@ -670,12 +857,50 @@ export default function MTGLimitedApp(): React.ReactElement {
         {selectedDeck && <ArchetypeDashboard key="deck-overlay" deck={selectedDeck} activeFormat={activeFormat} activeSet={activeSet} globalMeanWR={globalMeanWR} totalGames={totalGames} onClose={handleCloseDeck} onCardClick={handleCardSelect} />}
         {showMatrixView && <MatrixViewOverlay key="matrix-overlay" cards={cards} decks={decks} activeSet={activeSet} activeFormat={activeFormat} archetypeFilter={archetypeFilter} globalMeanWR={globalMeanWR} onClose={handleCloseMatrix} onCardSelect={handleCardSelect} />}
         {showSynergies && <CardSynergiesOverlay key="synergies-overlay" cards={globalCards.length ? globalCards : cards} activeSet={activeSet} activeFormat={activeFormat} onClose={handleCloseSynergies} onCardSelect={handleCardSelect} />}
-        {selectedCard && <CardDetailOverlay key="card-overlay" card={selectedCard} activeFormat={activeFormat} activeSet={activeSet} decks={decks} cards={cards} globalMeanWR={globalMeanWR} onClose={handleCloseCard} onCardSelect={handleCardSelect} />}
+        {selectedCard && <CardDetailOverlay key="card-overlay" card={selectedCard} activeFormat={activeFormat} activeSet={activeSet} decks={decks} cards={activeTab === 'cards' ? cards : (globalCards.length ? globalCards : cards)} globalMeanWR={globalMeanWR} onClose={handleCloseCard} onCardSelect={handleCardSelect} />}
         {showGuide && (
           <GuideOverlay
             key="guide-overlay"
             onClose={() => setShowGuide(false)}
             onNavigate={handleTabChange}
+          />
+        )}
+        {showCommandPalette && (
+          <CommandPalette
+            key="command-palette"
+            cards={globalCards.length ? globalCards : cards}
+            decks={decks}
+            globalMeanWR={globalMeanWRForBlueprint}
+            activeSet={activeSet}
+            onSelectCard={(card) => {
+              setSelectedDeck(null);
+              setShowPulse(false);
+              setShowMatrixView(false);
+              setShowSynergies(false);
+              handleCardSelect(card);
+            }}
+            onSelectDeck={(deck) => {
+              setSelectedCard(null);
+              setShowPulse(false);
+              setShowMatrixView(false);
+              setShowSynergies(false);
+              setSelectedDeck(deck);
+            }}
+            onNavigateTab={(tab) => {
+              setSelectedCard(null);
+              setSelectedDeck(null);
+              setShowPulse(false);
+              setShowMatrixView(false);
+              setShowSynergies(false);
+              handleTabChange(tab);
+            }}
+            onOpenGuide={() => {
+              setSelectedCard(null);
+              setSelectedDeck(null);
+              setShowPulse(false);
+              handleOpenGuide();
+            }}
+            onClose={() => setShowCommandPalette(false)}
           />
         )}
         {showPulse && (
@@ -695,13 +920,13 @@ export default function MTGLimitedApp(): React.ReactElement {
         )}
       </AnimatePresence>
 
-      <Sidebar activeTab={activeTab} onTabChange={handleTabChange} onPrefetch={prefetchTabData} onOpenGuide={() => { haptics.light(); setShowGuide(true); }} />
+      <Sidebar activeTab={activeTab} onTabChange={handleTabChange} onPrefetch={prefetchTabData} onOpenGuide={handleOpenGuide} />
 
       <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 md:bg-[#0B0F19]">
-        <header className="px-4 py-3 bg-slate-900 md:bg-slate-950/80 md:backdrop-blur-md sticky top-0 z-30 border-b border-slate-800 flex justify-between items-center shadow-md">
-          <h1 className="md:hidden text-xl font-black tracking-tighter bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent italic">LIMITLESS</h1>
+        <header className="px-4 py-3 bg-slate-900 md:bg-slate-950/80 md:backdrop-blur-md sticky top-0 z-30 border-b border-slate-800 flex justify-between items-center gap-2 shadow-md">
+          <h1 className="md:hidden text-xl font-black tracking-tighter bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent italic shrink-0">LIMITLESS</h1>
 
-          <div className="flex gap-2 ml-auto md:ml-0 md:w-auto">
+          <div className="flex items-center gap-2 ml-auto md:ml-0 md:w-full">
             <div className="relative">
               <select value={activeSet} onChange={(e) => setActiveSet(e.target.value)} className="appearance-none bg-indigo-600 hover:bg-indigo-500 transition-colors text-white border border-indigo-500 py-1.5 pl-3 pr-8 rounded-lg text-xs font-bold focus:outline-none uppercase cursor-pointer">
                 {availableSets.map(s => <option key={s.code} value={s.code}>{s.code}</option>)}
@@ -710,7 +935,7 @@ export default function MTGLimitedApp(): React.ReactElement {
               <ChevronRight size={12} className="absolute right-2 top-2.5 text-white rotate-90 pointer-events-none" />
             </div>
 
-            {activeTab !== 'compare' && (
+            {activeTab !== 'compare' && activeTab !== 'press' && activeTab !== 'lab' && activeTab !== 'practice' && (
               <div className="relative">
                 <select value={activeFormat} onChange={(e) => setActiveFormat(e.target.value)} className="appearance-none bg-slate-800 hover:bg-slate-700 transition-colors text-slate-300 border border-slate-700 py-1.5 pl-3 pr-8 rounded-lg text-xs font-bold focus:outline-none cursor-pointer">
                   {FORMAT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
@@ -718,13 +943,31 @@ export default function MTGLimitedApp(): React.ReactElement {
                 <ChevronRight size={12} className="absolute right-2 top-2.5 text-slate-500 rotate-90 pointer-events-none" />
               </div>
             )}
+
+            {/* Global Quick Search trigger (Desktop Ctrl+K / Cmd+K — keeps mobile header spacious) */}
+            <button
+              type="button"
+              onClick={() => { haptics.light(); setShowCommandPalette(true); }}
+              aria-label="Quick search"
+              className="hidden md:inline-flex md:ml-auto items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/70 hover:border-indigo-400/50 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs transition-colors"
+            >
+              <Search size={14} className="text-indigo-400 shrink-0" />
+              <span className="font-medium">Search cards, archetypes…</span>
+              <kbd className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono text-slate-400">
+                {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </button>
           </div>
         </header>
 
         <main
           ref={mainRef}
-          {...pullHandlers}
-          className="flex-1 overflow-y-auto pb-32 md:pb-8 md:px-6 md:pt-6 scroll-smooth relative"
+          {...(activeTab === 'decks' || activeTab === 'cards' ? pullHandlers : {})}
+          className={
+            activeTab === 'practice'
+              ? 'flex-1 overflow-hidden p-0 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:p-4 relative flex flex-col'
+              : 'flex-1 overflow-y-auto pb-24 md:pb-8 md:px-6 md:pt-6 scroll-smooth relative'
+          }
         >
           {/* Pull-to-refresh indicator */}
           <AnimatePresence>
@@ -757,65 +1000,83 @@ export default function MTGLimitedApp(): React.ReactElement {
                   <DecksTabSkeleton />
                 ) : (
                   <>
-                <div className="flex justify-end">
-                  <div className="relative w-full md:w-64">
-                    <select value={deckTypeFilter} onChange={(e) => setDeckTypeFilter(e.target.value)}
-                      className="appearance-none bg-slate-900 border border-slate-700 text-slate-300 py-2 pl-4 pr-10 rounded-xl text-sm font-bold focus:border-indigo-500 focus:outline-none shadow-sm w-full cursor-pointer hover:border-slate-500 transition-colors">
-                      <option>Two colors</option>
-                      <option>Two colors + splash</option>
-                      <option>Three colors</option>
-                      <option>More than 3 colors</option>
-                    </select>
-                    <ChevronRight size={14} className="absolute right-3 top-3 text-slate-500 rotate-90 pointer-events-none" />
-                  </div>
+                {/* Top action bar — compact Metagame Pulse button (charts already display total games & baseline WR) */}
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { haptics.light(); setShowPulse(true); }}
+                    className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-indigo-500/15 border border-indigo-500/35 text-indigo-300 font-bold text-sm hover:border-indigo-400/60 hover:from-indigo-500/25 hover:via-purple-500/15 hover:to-indigo-500/25 transition-all shadow-[0_0_20px_rgba(99,102,241,0.1)] group"
+                  >
+                    <Activity size={16} className="text-indigo-400 group-hover:animate-pulse" />
+                    <span>Metagame Pulse</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/25 text-[10px] font-black text-indigo-200 uppercase tracking-wider">Live</span>
+                  </button>
                 </div>
 
-                {/* Metagame Pulse button — desktop: above charts */}
-                <button
-                  onClick={() => { haptics.light(); setShowPulse(true); }}
-                  className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-sm hover:border-indigo-400/50 hover:from-indigo-500/25 hover:via-purple-500/15 hover:to-indigo-500/25 transition-all shadow-[0_0_20px_rgba(99,102,241,0.1)] hover:shadow-[0_0_24px_rgba(99,102,241,0.2)] group"
-                >
-                  <Activity size={16} className="text-indigo-400 group-hover:animate-pulse" />
-                  <span>Metagame Pulse</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-[10px] font-bold text-indigo-300 uppercase tracking-wider">Live</span>
-                </button>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className={`${chartMode === 'meta' ? 'block' : 'hidden'} lg:block h-64`}>
-                    <MetagamePieChart decks={decks} totalGames={totalGames} globalMeanWR={globalMeanWR} />
-                  </div>
-                  <div className={`${chartMode === 'pairs' ? 'block' : 'hidden'} lg:block h-64`}>
-                    <PairBreakdownChart decks={decks} />
-                  </div>
-                  <div className="lg:hidden flex justify-end">
-                    <button onClick={() => setChartMode(prev => prev === 'meta' ? 'pairs' : 'meta')} className="flex items-center gap-1 text-[10px] font-bold text-indigo-400 bg-indigo-400/10 px-2 py-1 rounded hover:bg-indigo-400/20">
-                      <Repeat size={10} /> Switch Chart
+                {/* Mobile segmented chart toggle (labels match exact chart titles) */}
+                <div className="lg:hidden flex justify-center">
+                  <div role="tablist" aria-label="Metagame charts" className="inline-flex rounded-xl border border-slate-800 bg-slate-900/80 p-1 w-full max-w-xs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={chartMode === 'meta'}
+                      onClick={() => { haptics.selection(); setChartMode('meta'); }}
+                      className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
+                        chartMode === 'meta' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Colors Breakdown
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={chartMode === 'pairs'}
+                      onClick={() => { haptics.selection(); setChartMode('pairs'); }}
+                      className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
+                        chartMode === 'pairs' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Meta Share
                     </button>
                   </div>
                 </div>
 
-                {/* Metagame Pulse button — mobile: above archetypes */}
-                <button
-                  onClick={() => { haptics.light(); setShowPulse(true); }}
-                  className="md:hidden w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-sm active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(99,102,241,0.1)]"
-                >
-                  <Activity size={16} className="text-indigo-400" />
-                  <span>Metagame Pulse</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-[10px] font-bold text-indigo-300 uppercase tracking-wider">Live</span>
-                </button>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className={`${chartMode === 'meta' ? 'block' : 'hidden'} lg:block h-64`}>
+                    <MetagamePieChart decks={decks} totalGames={totalGames} globalMeanWR={globalMeanWRForBlueprint} />
+                  </div>
+                  <div className={`${chartMode === 'pairs' ? 'block' : 'hidden'} lg:block h-64`}>
+                    <PairBreakdownChart decks={decks} />
+                  </div>
+                </div>
 
-                {/* Section Header: Archetype Breakdown */}
+                {/* Section Header: Archetype Breakdown + contextual deckType selector */}
                 <div className="relative pt-3">
                   <div className="pointer-events-none absolute left-0 top-0 h-14 w-56 bg-gradient-to-r from-indigo-500/8 via-cyan-400/4 to-transparent blur-xl" />
-                  {/* Decorative line */}
                   <div className="absolute left-0 right-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/30 to-transparent" />
 
-                  <div className="relative flex items-center gap-3 mb-5">
-                    <div className="flex items-center gap-2 rounded-full border border-slate-800/80 bg-slate-900/60 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_14px_32px_-30px_rgba(99,102,241,0.42)] backdrop-blur-sm">
-                      <div className="w-1 h-6 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
-                      <h2 className="text-lg md:text-xl font-black text-white tracking-tight drop-shadow-[0_1px_6px_rgba(99,102,241,0.14)]">Archetypes Breakdown</h2>
+                  <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 rounded-full border border-slate-800/80 bg-slate-900/60 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_14px_32px_-30px_rgba(99,102,241,0.42)] backdrop-blur-sm shrink-0">
+                        <div className="w-1 h-6 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
+                        <h2 className="text-lg md:text-xl font-black text-white tracking-tight drop-shadow-[0_1px_6px_rgba(99,102,241,0.14)]">Archetypes Breakdown</h2>
+                      </div>
+                      <div className="hidden sm:block flex-1 h-px bg-gradient-to-r from-indigo-400/20 via-slate-700/50 to-transparent" />
                     </div>
-                    <div className="flex-1 h-px bg-gradient-to-r from-indigo-400/20 via-slate-700/50 to-transparent" />
+                    <div className="relative w-full sm:w-56 shrink-0">
+                      <select
+                        aria-label="Archetype color grouping"
+                        value={deckTypeFilter}
+                        onChange={(e) => setDeckTypeFilter(e.target.value)}
+                        className="appearance-none bg-slate-900 border border-slate-700 text-slate-200 py-2 pl-3.5 pr-9 rounded-xl text-xs font-bold focus:border-indigo-500 focus:outline-none shadow-sm w-full cursor-pointer hover:border-slate-500 transition-colors"
+                      >
+                        <option>Two colors</option>
+                        <option>Two colors + splash</option>
+                        <option>Three colors</option>
+                        <option>More than 3 colors</option>
+                      </select>
+                      <ChevronRight size={13} className="absolute right-3 top-2.5 text-slate-400 rotate-90 pointer-events-none" />
+                    </div>
                   </div>
                 </div>
 
@@ -878,7 +1139,7 @@ export default function MTGLimitedApp(): React.ReactElement {
                                   className="rounded-lg md:rounded-xl border px-2 py-1 md:px-2.5 md:py-1.5 bg-slate-950/70 backdrop-blur-sm"
                                   style={{ borderColor: accent.pillBorder, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.04), ${accent.statShadow}` }}
                                 >
-                                  <span className={`block w-[4rem] text-right text-xl md:w-[4.5rem] md:text-2xl font-black leading-none tracking-tight tabular-nums ${getDeltaStyle(deck.wr, globalMeanWR)}`}>
+                                  <span className={`block w-[4rem] text-right text-xl md:w-[4.5rem] md:text-2xl font-black leading-none tracking-tight tabular-nums ${getDeltaStyle(deck.wr, globalMeanWRForBlueprint)}`}>
                                     {deck.wr > 0 ? deck.wr.toFixed(1) + '%' : '-'}
                                   </span>
                                 </div>
@@ -907,29 +1168,12 @@ export default function MTGLimitedApp(): React.ReactElement {
               <motion.div
                 key="cards-tab"
                 className="fade-in-soft flex flex-col min-h-full">
-                <div className="bg-slate-950 md:bg-slate-950/90 md:backdrop-blur sticky top-0 md:top-[-1px] z-20 border-b border-slate-800 p-3 md:p-4 space-y-3 shadow-lg">
-                  {/* LIGNE 0: Points d'entrée (Synergies / Graphs) */}
+                <div className="bg-slate-950 md:bg-slate-950/90 md:backdrop-blur sticky top-0 md:top-[-1px] z-20 border-b border-slate-800 p-2.5 md:p-4 space-y-2.5 md:space-y-3 shadow-lg">
+                  {/* Row 1: Search + Mobile Filters toggle (+ Desktop Synergies/Graphs & Archetype) */}
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => { haptics.light(); setShowSynergies(true); }}
-                      className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 md:px-4 py-2 md:py-1.5 rounded-lg text-[10px] font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white border border-white/10 shadow-lg shadow-teal-500/20 hover:shadow-teal-500/40 md:hover:scale-105 transition-all"
-                    >
-                      <Link2 size={12} />
-                      CARD SYNERGIES
-                    </button>
-                    <button
-                      onClick={() => { haptics.light(); setShowMatrixView(true); }}
-                      className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 md:px-4 py-2 md:py-1.5 rounded-lg text-[10px] font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white border border-white/10 shadow-lg shadow-purple-500/20 hover:shadow-purple-500/40 md:hover:scale-105 transition-all"
-                    >
-                      <Network size={12} />
-                      CARD GRAPHS
-                    </button>
-                  </div>
-
-                  {/* LIGNE 1: Archetype + Search */}
-                  <div className="flex gap-2">
-                    <div className="relative flex-1 md:max-w-xs">
+                    <div className="hidden md:block relative w-52 shrink-0">
                       <select
+                        aria-label="Filter by archetype"
                         value={archetypeFilter}
                         onChange={(e) => setArchetypeFilter(e.target.value)}
                         className="w-full appearance-none bg-slate-900 border border-slate-700 text-slate-300 py-2 pl-3 pr-8 rounded-lg text-xs font-bold cursor-pointer hover:border-slate-500 focus:outline-none focus:border-indigo-500"
@@ -949,50 +1193,195 @@ export default function MTGLimitedApp(): React.ReactElement {
                       onSelectCard={(card) => setSelectedCard(card)}
                       placeholder="Search card..."
                     />
+                    <button
+                      type="button"
+                      aria-expanded={showMobileCardFilters}
+                      onClick={() => { haptics.light(); setShowMobileCardFilters((v) => !v); }}
+                      className={`md:hidden relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold shrink-0 transition-colors ${
+                        showMobileCardFilters || activeMobileCardFilterCount > 0
+                          ? 'bg-indigo-600/20 border-indigo-400/50 text-indigo-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <SlidersHorizontal size={14} />
+                      <span>Filters</span>
+                      {activeMobileCardFilterCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-indigo-500 text-white text-[10px] font-black leading-4">
+                          {activeMobileCardFilterCount}
+                        </span>
+                      )}
+                    </button>
+                    <div className="hidden md:flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => { haptics.light(); setShowSynergies(true); }}
+                        className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white border border-white/10 shadow-lg shadow-teal-500/20 hover:shadow-teal-500/40 transition-all"
+                      >
+                        <Link2 size={12} />
+                        SYNERGIES
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { haptics.light(); setShowMatrixView(true); }}
+                        className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white border border-white/10 shadow-lg shadow-purple-500/20 hover:shadow-purple-500/40 transition-all"
+                      >
+                        <Network size={12} />
+                        GRAPHS
+                      </button>
+                    </div>
                   </div>
 
-                  {/* LIGNE 2 & 3 (Desktop merged / Mobile stacked) */}
-                  <div className="flex flex-col md:flex-row md:items-center gap-2 pb-1">
+                  {/* Mobile Collapsible Filters Panel */}
+                  {showMobileCardFilters && (
+                    <div className="md:hidden rounded-xl border border-slate-800 bg-slate-900/90 p-3 space-y-3">
+                      <div className="relative">
+                        <select
+                          aria-label="Filter by archetype"
+                          value={archetypeFilter}
+                          onChange={(e) => setArchetypeFilter(e.target.value)}
+                          className="w-full appearance-none bg-slate-950 border border-slate-700 text-slate-200 py-2 pl-3 pr-8 rounded-lg text-xs font-bold focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="Global">Global Stats</option>
+                          <option disabled className="bg-slate-950 text-slate-500 font-black">--- Two Colors ---</option>
+                          {PAIRS.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
+                          <option disabled className="bg-slate-950 text-slate-500 font-black">--- Three Colors ---</option>
+                          {TRIOS.map(t => <option key={t.code} value={t.code}>{t.name}</option>)}
+                        </select>
+                        <ChevronRight size={12} className="absolute right-3 top-3 text-slate-500 rotate-90 pointer-events-none" />
+                      </div>
 
-                    {/* Colors & Rarities (Merged row on Mobile) */}
-                    <div className="flex items-center justify-between md:justify-start gap-2 w-full md:w-auto">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-full border border-slate-800">
+                          {['W', 'U', 'B', 'R', 'G'].map(c => (
+                            <button type="button" key={c} onClick={() => setColorFilters(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c])}
+                              className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all relative ${colorFilters.includes(c) ? 'scale-110 shadow-md z-10' : 'opacity-60 grayscale'}`}
+                              style={{ borderColor: colorFilters.includes(c) ? 'white' : 'transparent' }}>
+                              <img src={`https://svgs.scryfall.io/card-symbols/${c}.svg`} alt={c} className="w-full h-full" />
+                            </button>
+                          ))}
+                          <div className="w-[1px] h-4 bg-slate-700 mx-0.5"></div>
+                          <button type="button" onClick={() => setColorFilters(prev => prev.includes('M') ? prev.filter(x => x !== 'M') : [...prev, 'M'])}
+                            className={`w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 via-red-500 to-blue-600 border flex items-center justify-center text-[8px] font-black text-white transition-all ${colorFilters.includes('M') ? 'border-white scale-110' : 'border-transparent opacity-60 grayscale'}`}>M</button>
+                          <button type="button" onClick={() => setColorFilters(prev => prev.includes('C') ? prev.filter(x => x !== 'C') : [...prev, 'C'])}
+                            className={`w-6 h-6 rounded-full bg-slate-400 border flex items-center justify-center text-[8px] font-black text-slate-900 transition-all ${colorFilters.includes('C') ? 'border-white scale-110' : 'border-transparent opacity-60'}`}>C</button>
+                        </div>
+
+                        <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800">
+                          {['M', 'R', 'U', 'C'].map((r) => {
+                            const isActive = rarityFilter.includes(r);
+                            return (
+                              <button type="button" key={r} onClick={() => setRarityFilter(prev => prev.includes(r) ? prev.filter(item => item !== r) : [...prev, r])}
+                                className={`w-6 h-6 rounded flex items-center justify-center text-[10px] font-black transition-all border ${isActive ? `${RARITY_STYLES[r]} border-white/40 scale-105` : 'bg-slate-800 border-transparent text-slate-500 opacity-50'}`}>
+                                {r}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        {cmcByName && Object.keys(cmcByName).length > 0 ? (
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 mr-1">CMC</span>
+                            {[1, 2, 3, 4, 5].map((mv) => {
+                              const on = cmcFilters.includes(mv);
+                              return (
+                                <button
+                                  type="button"
+                                  key={mv}
+                                  aria-pressed={on}
+                                  onClick={() => setCmcFilters((prev) => prev.includes(mv) ? prev.filter((x) => x !== mv) : [...prev, mv])}
+                                  className={`h-6 min-w-[26px] px-1.5 rounded-md text-[10px] font-black border transition-colors ${
+                                    on ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'
+                                  }`}
+                                >
+                                  {mv === 1 ? '≤1' : mv === 5 ? '5+' : mv}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : <span />}
+                        {activeMobileCardFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => { setArchetypeFilter('Global'); setColorFilters([]); setRarityFilter([]); setCmcFilters([]); }}
+                            className="text-[11px] font-bold text-indigo-300 hover:text-white ml-auto"
+                          >
+                            Reset all
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 2: Desktop Colors + Rarities + CMC + Sort/Modes (Mobile shows only Sort/Modes!) */}
+                  <div className="flex flex-col md:flex-row md:items-center gap-2">
+                    {/* Colors, Rarities & CMC — Desktop inline */}
+                    <div className="hidden md:flex items-center gap-2 flex-wrap">
                       {/* Colors */}
                       <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-full border border-slate-800">
                         {['W', 'U', 'B', 'R', 'G'].map(c => (
-                          <button key={c} onClick={() => setColorFilters(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c])}
+                          <button type="button" key={c} onClick={() => setColorFilters(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c])}
                             className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all relative ${colorFilters.includes(c) ? 'scale-110 shadow-md z-10' : 'opacity-60 hover:opacity-100 grayscale'}`}
                             style={{ borderColor: colorFilters.includes(c) ? 'white' : 'transparent' }}>
-                            <img src={`https://svgs.scryfall.io/card-symbols/${c}.svg`} className="w-full h-full" />
+                            <img src={`https://svgs.scryfall.io/card-symbols/${c}.svg`} alt={c} className="w-full h-full" />
                           </button>
                         ))}
-                        <div className="w-[1px] h-4 bg-slate-700 mx-0.5 md:mx-1"></div>
-                        <button onClick={() => setColorFilters(prev => prev.includes('M') ? prev.filter(x => x !== 'M') : [...prev, 'M'])}
+                        <div className="w-[1px] h-4 bg-slate-700 mx-1"></div>
+                        <button type="button" onClick={() => setColorFilters(prev => prev.includes('M') ? prev.filter(x => x !== 'M') : [...prev, 'M'])}
                           className={`w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 via-red-500 to-blue-600 border flex items-center justify-center text-[8px] font-black text-white shadow-sm transition-all ${colorFilters.includes('M') ? 'border-white scale-110' : 'border-transparent opacity-60 grayscale'}`}>M</button>
-                        <button onClick={() => setColorFilters(prev => prev.includes('C') ? prev.filter(x => x !== 'C') : [...prev, 'C'])}
+                        <button type="button" onClick={() => setColorFilters(prev => prev.includes('C') ? prev.filter(x => x !== 'C') : [...prev, 'C'])}
                           className={`w-6 h-6 rounded-full bg-slate-400 border flex items-center justify-center text-[8px] font-black text-slate-900 shadow-sm transition-all ${colorFilters.includes('C') ? 'border-white scale-110' : 'border-transparent opacity-60'}`}>C</button>
                       </div>
-
-                      {/* Séparateur */}
-                      <div className="hidden md:block w-[1px] h-6 bg-slate-800"></div>
 
                       {/* Rarities */}
                       <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
                         {['M', 'R', 'U', 'C'].map((r) => {
                           const isActive = rarityFilter.includes(r);
                           return (
-                            <button key={r} onClick={() => setRarityFilter(prev => prev.includes(r) ? prev.filter(item => item !== r) : [...prev, r])}
-                              className={`w-6 h-6 md:w-7 md:h-7 rounded flex items-center justify-center text-[10px] font-black transition-all border ${isActive ? `${RARITY_STYLES[r]} border-white/40 scale-105 shadow-lg` : 'bg-slate-800 border-transparent text-slate-500 opacity-40 hover:opacity-60'}`}>
+                            <button type="button" key={r} onClick={() => setRarityFilter(prev => prev.includes(r) ? prev.filter(item => item !== r) : [...prev, r])}
+                              className={`w-7 h-7 rounded flex items-center justify-center text-[10px] font-black transition-all border ${isActive ? `${RARITY_STYLES[r]} border-white/40 scale-105 shadow-lg` : 'bg-slate-800 border-transparent text-slate-500 opacity-40 hover:opacity-60'}`}>
                               {r}
                             </button>
                           );
                         })}
-                        {rarityFilter.length > 0 && <button onClick={() => setRarityFilter([])} className="p-0.5 md:p-1 text-slate-500 hover:text-white transition-colors"><X size={12} /></button>}
+                        {rarityFilter.length > 0 && <button type="button" onClick={() => setRarityFilter([])} aria-label="Clear rarities" className="p-1 text-slate-500 hover:text-white transition-colors"><X size={12} /></button>}
                       </div>
+
+                      {/* CMC Filter */}
+                      {cmcByName && Object.keys(cmcByName).length > 0 && (
+                        <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800" role="group" aria-label="Filter by mana value">
+                          <span className="px-1 text-[9px] font-black uppercase tracking-wider text-slate-500">CMC</span>
+                          {[1, 2, 3, 4, 5].map((mv) => {
+                            const on = cmcFilters.includes(mv);
+                            return (
+                              <button
+                                type="button"
+                                key={mv}
+                                aria-pressed={on}
+                                onClick={() => setCmcFilters((prev) => prev.includes(mv) ? prev.filter((x) => x !== mv) : [...prev, mv])}
+                                className={`h-7 min-w-[26px] px-1.5 rounded text-[10px] font-black transition-all border ${
+                                  on
+                                    ? 'bg-indigo-600 border-indigo-400 text-white shadow'
+                                    : 'bg-slate-800/70 border-transparent text-slate-400 hover:text-white'
+                                }`}
+                              >
+                                {mv === 1 ? '≤1' : mv === 5 ? '5+' : mv}
+                              </button>
+                            );
+                          })}
+                          {cmcFilters.length > 0 && (
+                            <button type="button" onClick={() => setCmcFilters([])} aria-label="Clear mana value filter" className="p-1 text-slate-500 hover:text-white transition-colors">
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="hidden md:block w-[1px] h-6 bg-slate-800 mx-2"></div>
+                    <div className="hidden md:block w-[1px] h-6 bg-slate-800 mx-1"></div>
 
-                    {/* STATS FILTERS (Row 3 on Mobile) */}
+                    {/* STATS FILTERS */}
                     <div className="flex gap-1 md:gap-1.5 w-full md:w-auto md:flex-1 min-w-0">
                       <button onClick={() => handleSort('gih_wr')} className={`flex-1 min-w-0 flex items-center justify-center gap-1 px-1 md:px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-colors ${sortConfig.key === 'gih_wr' ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'}`}>
                         GIH
@@ -1053,6 +1442,24 @@ export default function MTGLimitedApp(): React.ReactElement {
                       </button>
                     </div>
                   </div>
+                </div>
+
+                {/* Mobile Synergies & Graphs action strip (scrolls with cards so sticky bar stays ultra-compact) */}
+                <div className="md:hidden flex items-center gap-2 px-2.5 pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => { haptics.light(); setShowSynergies(true); }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white border border-white/10 shadow-sm"
+                  >
+                    <Link2 size={12} /> CARD SYNERGIES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { haptics.light(); setShowMatrixView(true); }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white border border-white/10 shadow-sm"
+                  >
+                    <Network size={12} /> CARD GRAPHS
+                  </button>
                 </div>
 
                 {/* Niche cards info bar */}
@@ -1131,7 +1538,7 @@ export default function MTGLimitedApp(): React.ReactElement {
                     >
                       {/* TrendIndicator - top right corner */}
                       <div className="absolute top-1.5 right-1.5 md:top-2 md:right-2">
-                        <TrendIndicator history={(card as any).win_rate_history} />
+                        <TrendIndicator history={card.win_rate_history} />
                       </div>
 
                       <CardImage layoutId={`img-${card.id}`} src={getCardImage(card.name)} className="w-11 h-16 md:w-16 md:h-24 rounded-[4px] md:rounded-md object-cover bg-slate-950 border border-slate-800 shadow-sm" />
@@ -1149,13 +1556,46 @@ export default function MTGLimitedApp(): React.ReactElement {
                             <span className="text-[10px] text-slate-500 font-mono hidden md:block">ALSA {card.alsa ? card.alsa.toFixed(2) : '-'}</span>
                           </div>
                           <div className="flex flex-col items-end">
-                            <span className={`text-sm md:text-xl font-black ${getDeltaStyle(card.gih_wr, globalMeanWR)}`}>{card.gih_wr ? card.gih_wr.toFixed(1) : '--'}%</span>
+                            <span className={`text-sm md:text-xl font-black tabular-nums leading-none ${getDeltaStyle(card.gih_wr, globalMeanWR)}`}>{card.gih_wr != null ? card.gih_wr.toFixed(1) : '--'}%</span>
+                            {card.gih_wr != null && (() => {
+                              const rawDelta = Math.round((card.gih_wr - globalMeanWR) * 10) / 10;
+                              const delta = Object.is(rawDelta, -0) ? 0 : rawDelta;
+                              return (
+                                <span className={`hidden md:inline text-[10px] font-bold tabular-nums mt-0.5 ${delta > 0 ? 'text-emerald-400/80' : delta < 0 ? 'text-rose-400/80' : 'text-slate-400'}`}>
+                                  {delta > 0 ? '+' : ''}{delta.toFixed(1)}
+                                </span>
+                              );
+                            })()}
                             <span className="text-[10px] text-slate-500 font-mono md:hidden">ALSA {card.alsa ? card.alsa.toFixed(2) : '-'}</span>
                           </div>
                         </div>
                       </div>
                     </motion.button>
                   ))}
+                  {/* Empty state when filters return 0 cards */}
+                  {!loading && filteredCards.length === 0 && (
+                    <div className="col-span-full py-12 px-4 text-center rounded-2xl border border-slate-800/70 bg-slate-900/40 space-y-3">
+                      <p className="text-sm font-semibold text-slate-300">No cards match your current filters.</p>
+                      {(searchTerm || archetypeFilter !== 'Global' || rarityFilter.length > 0 || colorFilters.length > 0 || cmcFilters.length > 0 || flexActive || nicheActive) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchTerm('');
+                            setArchetypeFilter('Global');
+                            setRarityFilter([]);
+                            setColorFilters([]);
+                            setCmcFilters([]);
+                            setFlexActive(false);
+                            setNicheActive(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-600/30 text-xs font-bold transition-colors"
+                        >
+                          <X size={12} />
+                          Reset filters
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {/* Scroll sentinel */}
                   {!loading && visibleCardsCount < filteredCards.length && (
                     <div key={visibleCardsCount} ref={cardsSentinelRef} className="col-span-full h-10 w-full flex items-center justify-center opacity-50">
@@ -1171,11 +1611,10 @@ export default function MTGLimitedApp(): React.ReactElement {
               <motion.div key="compare-tab" className="fade-in-soft">
                 <FormatComparison
                   activeSet={activeSet}
-                  onCardClick={(cardName) => handleCardSelect({ name: cardName })}
-                  onArchetypeClick={(colors) => {
-                    const deck = decks.find(d => d.colors === colors);
-                    if (deck) setSelectedDeck(deck);
-                  }}
+                  onCardClick={(cardName, format) =>
+                    format ? handleViewCardInFormat(cardName, format) : handleCardSelect({ name: cardName })
+                  }
+                  onArchetypeClick={handleViewArchetypeInFormat}
                 />
               </motion.div>
             )}
@@ -1191,11 +1630,40 @@ export default function MTGLimitedApp(): React.ReactElement {
             {activeTab === 'trophies' && (
               <motion.div key="trophies-tab" className="fade-in-soft">
                 <TrophyDecks
-                  activeSet={activeSet} activeFormat={activeFormat}
-                  onCardSelect={handleCardSelect} onFormatChange={setActiveFormat}
-                  draftChallenge={sharedDraft?.kind === 'challenge' ? sharedDraft.challenge : null}
-                  draftResult={sharedDraft?.kind === 'result' ? sharedDraft.challenge : null}
-                  onDraftChallengeDone={() => setSharedDraft(null)}
+                  activeSet={activeSet}
+                  activeFormat={activeFormat}
+                  onCardSelect={handleCardSelect}
+                  initialArchetype={pendingTrophyArchetype}
+                  onInitialArchetypeConsumed={handleTrophyArchetypeConsumed}
+                  onOpenDeckLab={handleOpenDeckLab}
+                />
+              </motion.div>
+            )}
+
+            {/* 6. DECK & SEALED LAB TAB */}
+            {activeTab === 'lab' && (
+              <motion.div key="lab-tab" className="fade-in-soft">
+                <DeckLab
+                  activeSet={activeSet}
+                  activeFormat={activeFormat}
+                  initialMode={requestedLabMode}
+                  onInitialModeConsumed={handleLabModeConsumed}
+                  onFormatChange={setActiveFormat}
+                  onScrollToTop={scrollToTop}
+                  onOpenArchetypeInTrophies={handleOpenArchetypeInTrophies}
+                />
+              </motion.div>
+            )}
+
+            {/* 7. DRAFT PRACTICE TAB (Workbench) */}
+            {activeTab === 'practice' && (
+              <motion.div key="practice-tab" className="fade-in-soft flex-1 flex flex-col min-h-0 h-full">
+                <DraftPracticeOverlay
+                  inline
+                  activeSet={activeSet}
+                  challenge={sharedDraft?.kind === 'challenge' ? sharedDraft.challenge : null}
+                  result={sharedDraft?.kind === 'result' ? sharedDraft.challenge : null}
+                  onClose={() => setSharedDraft(null)}
                 />
               </motion.div>
             )}
@@ -1220,21 +1688,236 @@ export default function MTGLimitedApp(): React.ReactElement {
         )}
       </AnimatePresence>
 
-      <nav className="md:hidden bg-slate-900 border-t border-slate-800 px-4 py-2 flex justify-around items-center fixed bottom-0 w-full z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
-        <button onClick={() => handleTabChange('decks')} className={`flex flex-col items-center gap-0.5 p-1 transition-all ${activeTab === 'decks' ? 'text-indigo-400' : 'text-slate-600'}`}><Layers size={20} strokeWidth={activeTab === 'decks' ? 2.5 : 2} /><span className="text-[9px] font-bold">Meta</span></button>
-        <button onClick={() => handleTabChange('cards')} className={`flex flex-col items-center gap-0.5 p-1 transition-all ${activeTab === 'cards' ? 'text-indigo-400' : 'text-slate-600'}`}><Zap size={20} strokeWidth={activeTab === 'cards' ? 2.5 : 2} /><span className="text-[9px] font-bold">Cards</span></button>
-        <button onClick={() => handleTabChange('compare')} className={`flex flex-col items-center gap-0.5 p-1 transition-all ${activeTab === 'compare' ? 'text-indigo-400' : 'text-slate-600'}`}>
-          <Repeat size={20} strokeWidth={activeTab === 'compare' ? 2.5 : 2} />
-          <span className="text-[9px] font-bold">Compare</span>
-        </button>
-        <button onClick={() => handleTabChange('trophies')} className={`flex flex-col items-center gap-0.5 p-1 transition-all ${activeTab === 'trophies' ? 'text-indigo-400' : 'text-slate-600'}`}>
-          <Trophy size={20} strokeWidth={activeTab === 'trophies' ? 2.5 : 2} />
-          <span className="text-[9px] font-bold">Trophies</span>
-        </button>
-        <button onClick={() => handleTabChange('press')} className={`flex flex-col items-center gap-0.5 p-1 transition-all ${activeTab === 'press' ? 'text-indigo-400' : 'text-slate-600'}`}>
-          <Newspaper size={20} strokeWidth={activeTab === 'press' ? 2.5 : 2} />
-          <span className="text-[9px] font-bold">News</span>
-        </button>
+      {/* Mobile "More" slide-up sheet (Compare, Press Review, Guide) */}
+      <AnimatePresence>
+        {showMoreSheet && (
+          <motion.div
+            key="mobile-more-sheet"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setShowMoreSheet(false)}
+            className="md:hidden fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-end"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="More navigation"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-t-3xl bg-slate-900 border-t border-slate-700/80 px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-20px_60px_rgba(0,0,0,0.75)] space-y-3"
+            >
+              <div className="w-10 h-1 rounded-full bg-slate-700 mx-auto" aria-hidden="true" />
+
+              <div className="flex items-center justify-between px-1">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">More Views</p>
+                  <p className="text-xs text-slate-500">Additional analytics &amp; resources</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMoreSheet(false)}
+                  aria-label="Close menu"
+                  className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  aria-current={activeTab === 'practice' ? 'page' : undefined}
+                  onClick={() => handleTabChange('practice')}
+                  className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl border text-left transition-all ${
+                    activeTab === 'practice'
+                      ? 'bg-emerald-500/15 border-emerald-400/45 text-white'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-200 active:scale-[0.99]'
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'practice' ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800/90 text-teal-400'
+                  }`}>
+                    <Swords size={19} strokeWidth={2.2} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold leading-tight">Draft Practice</div>
+                    <div className="text-[11px] text-slate-400 truncate">Replay Mythic trophy pods &amp; challenge friends</div>
+                  </div>
+                  {activeTab === 'practice' ? (
+                    <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">Active</span>
+                  ) : (
+                    <ChevronRight size={16} className="text-slate-600 shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-current={activeTab === 'compare' ? 'page' : undefined}
+                  onClick={() => handleTabChange('compare')}
+                  className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl border text-left transition-all ${
+                    activeTab === 'compare'
+                      ? 'bg-purple-500/15 border-purple-400/45 text-white'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-200 active:scale-[0.99]'
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'compare' ? 'bg-purple-500/25 text-purple-300' : 'bg-slate-800/90 text-purple-400'
+                  }`}>
+                    <Repeat size={19} strokeWidth={2.2} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold leading-tight">Format Comparison</div>
+                    <div className="text-[11px] text-slate-400 truncate">Draft vs Sealed &amp; Top vs Global shifts</div>
+                  </div>
+                  {activeTab === 'compare' ? (
+                    <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 border border-purple-400/40">Active</span>
+                  ) : (
+                    <ChevronRight size={16} className="text-slate-600 shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-current={activeTab === 'press' ? 'page' : undefined}
+                  onClick={() => handleTabChange('press')}
+                  className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl border text-left transition-all ${
+                    activeTab === 'press'
+                      ? 'bg-sky-500/15 border-sky-400/45 text-white'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-200 active:scale-[0.99]'
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'press' ? 'bg-sky-500/25 text-sky-300' : 'bg-slate-800/90 text-sky-400'
+                  }`}>
+                    <Newspaper size={19} strokeWidth={2.2} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold leading-tight">Press Review</div>
+                    <div className="text-[11px] text-slate-400 truncate">Curated articles, videos &amp; card links</div>
+                  </div>
+                  {activeTab === 'press' ? (
+                    <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/40">Active</span>
+                  ) : (
+                    <ChevronRight size={16} className="text-slate-600 shrink-0" />
+                  )}
+                </button>
+
+                <div className="pt-1 border-t border-slate-800/80">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setShowMoreSheet(false);
+                      setShowGuide(true);
+                    }}
+                    className="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl bg-slate-950/60 border border-slate-800 text-slate-200 active:scale-[0.99] transition-all text-left"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-slate-800/90 text-violet-400 flex items-center justify-center shrink-0">
+                      <BookOpen size={17} strokeWidth={2.3} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold leading-tight">User Guide &amp; Glossary</div>
+                      <div className="text-[11px] text-slate-400 truncate">How metrics, Lab &amp; skeletons work</div>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-500 shrink-0" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1 px-1 text-[10px] text-slate-500">
+                <span>Data via <a href="https://www.17lands.com" target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline">17Lands.com</a></span>
+                <span className="font-mono">v1.5.0</span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile bottom navigation — 5 thumb-zone slots + slide-up "More" drawer */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-slate-950/92 backdrop-blur-xl border-t border-slate-800/90 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_36px_rgba(0,0,0,0.6)]"
+      >
+        <div className="grid grid-cols-5 items-center max-w-lg mx-auto">
+          <button
+            type="button"
+            aria-current={activeTab === 'decks' ? 'page' : undefined}
+            onClick={() => handleTabChange('decks')}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${activeTab === 'decks' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Layers size={20} strokeWidth={activeTab === 'decks' ? 2.5 : 2} />
+            <span className="text-[10px] font-bold">Meta</span>
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeTab === 'cards' ? 'page' : undefined}
+            onClick={() => handleTabChange('cards')}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${activeTab === 'cards' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Zap size={20} strokeWidth={activeTab === 'cards' ? 2.5 : 2} />
+            <span className="text-[10px] font-bold">Cards</span>
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeTab === 'lab' ? 'page' : undefined}
+            onClick={() => handleTabChange('lab')}
+            className="flex flex-col items-center justify-center gap-0.5 py-0.5 rounded-xl transition-all"
+          >
+            <span className={`inline-flex items-center justify-center w-11 h-7 rounded-full border transition-all ${
+              activeTab === 'lab'
+                ? 'bg-gradient-to-r from-indigo-500 to-emerald-500 text-white border-emerald-300/60 shadow-[0_0_18px_rgba(99,102,241,0.55)]'
+                : 'bg-indigo-500/15 text-emerald-300 border-indigo-400/35 hover:bg-indigo-500/25'
+            }`}>
+              <FlaskConical size={16} strokeWidth={2.5} />
+            </span>
+            <span className={`text-[10px] font-black tracking-wide ${activeTab === 'lab' ? 'text-emerald-300' : 'text-indigo-200'}`}>Lab</span>
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeTab === 'trophies' ? 'page' : undefined}
+            onClick={() => handleTabChange('trophies')}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${activeTab === 'trophies' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            <Trophy size={20} strokeWidth={activeTab === 'trophies' ? 2.5 : 2} />
+            <span className="text-[10px] font-bold">Trophies</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="More views"
+            aria-expanded={showMoreSheet}
+            aria-haspopup="dialog"
+            onClick={() => { haptics.light(); setShowMoreSheet(prev => !prev); }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
+              showMoreSheet || activeTab === 'compare' || activeTab === 'press' || activeTab === 'practice'
+                ? 'text-indigo-400'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <div className="relative">
+              <LayoutGrid size={20} strokeWidth={showMoreSheet || activeTab === 'compare' || activeTab === 'press' || activeTab === 'practice' ? 2.5 : 2} />
+              {(activeTab === 'compare' || activeTab === 'press' || activeTab === 'practice') && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full ring-2 ring-slate-950 ${
+                    activeTab === 'practice' ? 'bg-emerald-400' : 'bg-indigo-400'
+                  }`}
+                />
+              )}
+            </div>
+            <span className="text-[10px] font-bold">
+              {activeTab === 'practice' ? 'Practice' : activeTab === 'compare' ? 'Compare' : activeTab === 'press' ? 'Press' : 'More'}
+            </span>
+          </button>
+        </div>
       </nav>
     </div>
   );

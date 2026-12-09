@@ -39,6 +39,9 @@ export interface CompareRow {
   /** Valeurs tracees et comparees : ecart a la moyenne (WR) ou part de meta. */
   a: number;
   b: number;
+  /** Raw WR (%) for each side when comparing win rates (null in meta share mode). */
+  rawA: number | null;
+  rawB: number | null;
   /** a - b (gauche - droite) : positif = la carte/l'archetype fait mieux en A. */
   shift: number;
   gamesA: number | null;
@@ -109,6 +112,7 @@ export function buildRows(
   data: any[],
   s: CompareSettings,
   gamesBy: Record<string, Record<string, number>> | undefined,
+  baselines?: Record<string, number>,
 ): CompareRow[] {
   const rows: CompareRow[] = [];
   const isCards = s.axis === 'skill' || s.subject === 'cards';
@@ -128,11 +132,14 @@ export function buildRows(
 
   for (const item of data) {
     let a: number | null, b: number | null;
+    let rawA: number | null = null, rawB: number | null = null;
     let gamesA: number | null = null, gamesB: number | null = null;
 
     if (s.axis === 'skill') {
       const wrA = num(item[`card_wr_${s.a}`]);
       const wrB = num(item[`card_wr_${s.b}`]);
+      rawA = wrA;
+      rawB = wrB;
       a = wrA !== null ? wrA - meanA : null;
       b = wrB !== null ? wrB - meanB : null;
     } else {
@@ -144,6 +151,10 @@ export function buildRows(
       } else {
         a = num(item[`${prefix}_delta_${sa}`]);
         b = num(item[`${prefix}_delta_${sb}`]);
+        const baseA = baselines?.[s.a];
+        const baseB = baselines?.[s.b];
+        if (a !== null && baseA != null) rawA = baseA + a;
+        if (b !== null && baseB != null) rawB = baseB + b;
       }
       const id = isCards ? item.card_name : item.filter_context;
       gamesA = gamesBy?.[s.a]?.[id] ?? null;
@@ -164,6 +175,7 @@ export function buildRows(
       isSplash: !isCards && /splash/i.test(item.filter_context),
       rarity: isCards ? normalizeRarity(item.rarity) : null,
       a, b,
+      rawA, rawB,
       shift: a - b,
       gamesA, gamesB,
       smallSample: known && Math.min(gamesA!, gamesB!) < threshold,

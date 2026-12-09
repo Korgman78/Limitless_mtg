@@ -116,6 +116,18 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
   const [statsMode, setStatsMode] = useState<'all' | 'top10' | 'bottom10'>('all');
   const [isBalanceChartOpen, setIsBalanceChartOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isBalanceChartOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setIsBalanceChartOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isBalanceChartOpen]);
+
   // Cross-filters: color filter when on rarity tab, rarity filter when on color tab
   const [colorFilters, setColorFilters] = useState<string[]>([]);
   const [rarityFilters, setRarityFilters] = useState<string[]>([]);
@@ -915,7 +927,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                       <ArcGauge
                         score={stats.formatBalance.colorScore}
                         stdDev={stats.formatBalance.colorStdDev}
-                        label="Colour Balance"
+                        label="Color Balance"
                         description="Standard deviation of average GIH win rates across the 5 colors (WUBRG). Score = 10 × (1.75 - σ) / 1.5. A σ of 0.25% = 10/10 (perfect), σ of 1.75% = 0/10 (one color dominates)."
                         crossSet={crossSetStats?.color}
                       />
@@ -945,10 +957,13 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
       <AnimatePresence>
         {isBalanceChartOpen && formatBalanceData?.allSets && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Balance Comparison"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
             onClick={() => setIsBalanceChartOpen(false)}
           >
             <motion.div
@@ -972,6 +987,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                 </div>
                 <button
                   onClick={() => setIsBalanceChartOpen(false)}
+                  aria-label="Close balance comparison"
                   className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center hover:bg-slate-700 transition-colors"
                 >
                   <X size={16} className="text-slate-400" />
@@ -982,8 +998,8 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
               <div className="p-4">
                 <div className="relative bg-slate-800/30 rounded-xl p-4">
                   {/* Y-axis label */}
-                  <div className="absolute -left-1 top-1/2 -translate-y-1/2 -rotate-90 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
-                    Colour Balance
+                  <div className="absolute -left-1 top-1/2 -translate-y-1/2 -rotate-90 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                    Color Balance
                   </div>
 
                   {/* Zoom controls */}
@@ -1151,7 +1167,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                             <div className="text-[11px] font-bold text-white">{hoveredSet.setCode}</div>
                             <div className="text-[9px] text-slate-300 space-y-0.5">
                               <div>Archetype: <span className="font-semibold text-white">{hoveredSet.archetypeScore.toFixed(1)}</span></div>
-                              <div>Colour: <span className="font-semibold text-white">{hoveredSet.colorScore.toFixed(1)}</span></div>
+                              <div>Color: <span className="font-semibold text-white">{hoveredSet.colorScore.toFixed(1)}</span></div>
                             </div>
                           </div>
                         </motion.div>

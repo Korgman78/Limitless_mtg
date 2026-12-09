@@ -8,12 +8,10 @@ import { supabase } from '../../supabase';
 import { SwipeableOverlay } from '../Overlays/SwipeableOverlay';
 import CardImage from '../Common/CardImage';
 import { useActiveSets, useArticles, useArticle, useScryfallCardNames } from '../../queries/useArticles';
-import { MetaPulseArticle } from './MetaPulse';
-import { BarChart3 } from 'lucide-react';
-import type { MetaPulseData } from './MetaPulse/types';
+import { ArticleSkeleton } from '../Common/Skeleton';
 
 // --- COMPOSANT TOOLTIP (Version Portal Robuste) ---
-const CardTooltip: React.FC<{ name: string }> = ({ name }) => {
+const CardTooltip: React.FC<{ name: string; onTap?: (name: string) => void }> = ({ name, onTap }) => {
   const [show, setShow] = useState(false);
   const [mounted, setMounted] = useState(false);
   const imageUrl = `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(name)}&format=image&version=border_crop`;
@@ -25,10 +23,23 @@ const CardTooltip: React.FC<{ name: string }> = ({ name }) => {
 
   return (
     <span 
-      className="relative inline-block text-indigo-400 font-bold border-b border-indigo-500/30 cursor-help"
+      role="button"
+      tabIndex={0}
+      className="relative inline-block text-indigo-400 font-bold border-b border-indigo-500/30 cursor-pointer"
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
-      onClick={(e) => e.preventDefault()}
+      onFocus={() => setShow(true)}
+      onBlur={() => setShow(false)}
+      onClick={(e) => {
+        e.preventDefault();
+        if (onTap) onTap(name);
+      }}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && onTap) {
+          e.preventDefault();
+          onTap(name);
+        }
+      }}
     >
       {name}
       {/* On utilise un Portal pour sortir l'image du flux de texte. 
@@ -140,10 +151,12 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
   );
 
   // --- Helpers ---
-  const cleanSummary = (text: string | null | undefined): string => {
+  const cleanSummary = (text: string | null | undefined, linkCards = false): string => {
     if (!text) return "";
     let content = text.split('{')[0];
     content = content.replace(/```[\s\S]*?$/g, '').replace(/`{1,3}/g, '').replace(/[-_*]{3,}/g, '').replace(/\s+$/g, '').trim();
+
+    if (!linkCards) return content;
 
     const mappings = Object.entries(officialCardNames);
     if (mappings.length > 0) {
@@ -170,7 +183,7 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
 
   const formatDate = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
-    return new Date(dateString).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return new Date(dateString).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
   };
 
   // --- Voting Logic ---
@@ -178,6 +191,7 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
     if (!selectedArticle || hasVoted) return;
 
     const column = `votes_${type}`;
+    const prevArticle = selectedArticle;
 
     // Optimistic Update
     const updatedArticle = {
@@ -190,10 +204,16 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
     localStorage.setItem(`voted-${selectedArticle.id}`, 'true');
 
     // Server Update
-    await supabase.rpc('increment_article_vote', {
+    const { error } = await supabase.rpc('increment_article_vote', {
       row_id: selectedArticle.id,
       col_name: column
     });
+    if (error) {
+      // Revert optimistic update on failure
+      setSelectedArticle(prevArticle);
+      setHasVoted(false);
+      localStorage.removeItem(`voted-${prevArticle.id}`);
+    }
   };
 
   // Check vote status when article is selected
@@ -456,75 +476,27 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
 
         {/* Loading & Articles List */}
         {loading ? (
-          <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-500"></div></div>
+          <div className="grid grid-cols-1 gap-4">
+            <ArticleSkeleton />
+            <ArticleSkeleton />
+            <ArticleSkeleton />
+          </div>
         ) : filteredArticles.length === 0 ? (
-          <div className="text-center text-slate-500 py-20 bg-slate-900 rounded-xl border border-slate-800">
+          <div className="text-center text-slate-400 py-20 bg-slate-900 rounded-xl border border-slate-800">
              No articles found matching your filters.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {filteredArticles.map((article: Article) => {
                 const sentiment = getSentimentData(article);
-                const isMetaPulse = article.channel_name === 'Meta Pulse';
 
-                // --- Meta Pulse card ---
-                if (isMetaPulse) {
-                  let pulsePreview: MetaPulseData | null = null;
-                  try { pulsePreview = JSON.parse(article.summary); } catch { /* ignore */ }
-
-                  return (
-                    <button key={article.id} onClick={() => setSelectedArticle(article)}
-                      className="w-full text-left bg-slate-900 border-l-4 border-l-indigo-500 border border-slate-800 rounded-xl overflow-hidden hover:border-indigo-500/50 hover:bg-slate-800 transition-all group active:scale-[0.99] relative"
-                    >
-                      <div className="md:flex">
-                        <div className="md:w-56 md:flex-shrink-0 relative overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 h-40 md:h-auto flex items-center justify-center">
-                          <BarChart3 className="w-12 h-12 text-indigo-400/40" />
-                        </div>
-
-                        <div className="p-4 flex-1">
-                          <div className="flex flex-wrap gap-2 items-center mb-2">
-                            <span className="text-[9px] font-black uppercase text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">{article.set_tag || 'MTG'}</span>
-                            <span className="text-[9px] font-black uppercase text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">Meta Pulse</span>
-                            {pulsePreview?.format_label && (
-                              <span className="text-[9px] font-bold text-slate-500">{pulsePreview.format_label}</span>
-                            )}
-                            {sentiment && (
-                              <div className={`ml-auto flex-shrink-0 px-2 py-1 rounded-lg border flex items-center gap-1.5 ${sentiment.bg} ${sentiment.border} ${sentiment.color}`}>
-                                <sentiment.icon size={12} strokeWidth={3} />
-                                <span className="text-[9px] font-black">{sentiment.percent}%</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <h3 className="text-base md:text-lg font-bold text-slate-100 mb-1 group-hover:text-indigo-300 transition-colors line-clamp-1">{article.title}</h3>
-
-                          <div className="flex flex-wrap gap-2 mt-1 text-xs text-slate-400">
-                            {pulsePreview?.cards_spotlight?.rising?.[0] && (
-                              <span className="text-emerald-400">▲ {pulsePreview.cards_spotlight.rising[0].name}</span>
-                            )}
-                            {pulsePreview?.cards_spotlight?.falling?.[0] && (
-                              <span className="text-red-400">▼ {pulsePreview.cards_spotlight.falling[0].name}</span>
-                            )}
-                            {pulsePreview?.moving_archetypes?.rising?.[0] && (
-                              <span className="text-emerald-400/70">▲ {pulsePreview.moving_archetypes.rising[0].name}</span>
-                            )}
-                          </div>
-
-                          <div className="mt-2 text-[10px] text-slate-600 font-medium">{formatDate(article.published_at)}</div>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                }
-
-                // --- Standard article card ---
                 return (
                   <button key={article.id} onClick={() => setSelectedArticle(article)}
                     className="w-full text-left bg-slate-900 border border-slate-800 rounded-xl overflow-hidden hover:border-indigo-500/50 hover:bg-slate-800 transition-all group active:scale-[0.99] relative"
                   >
                     <div className="md:flex">
                       <div className="md:w-56 md:flex-shrink-0 relative overflow-hidden bg-black h-40 md:h-auto">
-                        <img src={getYouTubeThumbnail(article)} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" alt="thumb" />
+                        <img src={getYouTubeThumbnail(article)} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" alt={article.title} />
 
                         {typeof article.strategic_score === 'number' && article.strategic_score >= 5 && (
                           <div className="absolute top-2 left-2 group/score">
@@ -539,9 +511,9 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                         <div className="flex justify-between items-start mb-2 gap-2">
                             <div className="flex flex-wrap gap-2 items-center">
                                 <span className="text-[9px] font-black uppercase text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">{article.set_tag || 'MTG'}</span>
-                                <span className="text-[9px] font-bold uppercase text-slate-500">{article.channel_name}</span>
-                                {article.tags
-                                    ?.sort((a, b) => {
+                                <span className="text-[9px] font-bold uppercase text-slate-400">{article.channel_name}</span>
+                                {[...(article.tags || [])]
+                                    .sort((a, b) => {
                                         const aSelected = selectedTags.includes(a);
                                         const bSelected = selectedTags.includes(b);
                                         if (aSelected && !bSelected) return -1;
@@ -550,7 +522,7 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                                     })
                                     .slice(0, 3)
                                     .map((t: string) => (
-                                    <span key={t} className={`text-[9px] font-bold border px-2 py-0.5 rounded ${selectedTags.includes(t) ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300' : 'text-slate-500 border-slate-800'}`}>
+                                    <span key={t} className={`text-[9px] font-bold border px-2 py-0.5 rounded ${selectedTags.includes(t) ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300' : 'text-slate-400 border-slate-800'}`}>
                                     {t}
                                     </span>
                                 ))}
@@ -570,8 +542,8 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                         </div>
 
                         <h3 className="text-base md:text-lg font-bold text-slate-100 mb-1 group-hover:text-indigo-300 transition-colors line-clamp-1">{article.title}</h3>
-                        <p className="text-slate-400 text-xs line-clamp-2 italic leading-relaxed">{cleanSummary(article.summary)}</p>
-                        <div className="mt-2 text-[10px] text-slate-600 font-medium flex items-center gap-2">{formatDate(article.published_at)}</div>
+                        <p className="text-slate-400 text-xs line-clamp-2 italic leading-relaxed">{cleanSummary(article.summary, false)}</p>
+                        <div className="mt-2 text-[10px] text-slate-400 font-medium flex items-center gap-2">{formatDate(article.published_at)}</div>
                       </div>
                     </div>
                   </button>
@@ -606,41 +578,30 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
       </div>
 
       <AnimatePresence>
-        {selectedArticle && selectedArticle.channel_name === 'Meta Pulse' && (() => {
-          let pulseData: MetaPulseData | null = null;
-          try { pulseData = JSON.parse(selectedArticle.summary); } catch { /* ignore */ }
-          if (!pulseData || (pulseData.version || 1) < 2) return null;
-          return (
-            <SwipeableOverlay onClose={() => setSelectedArticle(null)} zIndex={900}>
-              <div className="flex flex-col h-full bg-slate-950">
-                <MetaPulseArticle data={pulseData} article={selectedArticle} />
-              </div>
-            </SwipeableOverlay>
-          );
-        })()}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {selectedArticle && selectedArticle.channel_name !== 'Meta Pulse' && (
-          <SwipeableOverlay onClose={() => setSelectedArticle(null)} zIndex={900}>
+        {selectedArticle && (
+          <SwipeableOverlay onClose={() => setSelectedArticle(null)} zIndex={900} title={selectedArticle.title}>
              <div className="flex flex-col h-full md:flex-row bg-slate-950">
               {/* Left Column (Video/Image) */}
               <div className="md:w-1/3 flex-shrink-0 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col items-center justify-start md:justify-center relative max-h-[25vh] md:max-h-full overflow-hidden">
                 <div className="relative w-full aspect-video rounded-lg overflow-hidden shadow-2xl border border-slate-700 group shrink-0">
-                  <img src={getYouTubeThumbnail(selectedArticle)} className="w-full h-full object-cover" alt="vid" />
-                  <a href={selectedArticle.video_url} target="_blank" rel="noopener noreferrer" className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="bg-red-600 text-white px-3 py-1.5 rounded-full font-bold flex items-center gap-2 text-[10px] shadow-xl transform scale-95 group-hover:scale-100 transition-transform">
-                      <Play size={12} fill="currentColor" /> Watch
-                    </div>
-                  </a>
+                  <img src={getYouTubeThumbnail(selectedArticle)} className="w-full h-full object-cover" alt={selectedArticle.title} />
+                  {selectedArticle.video_url && (
+                    <a href={selectedArticle.video_url} target="_blank" rel="noopener noreferrer" className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <div className="bg-red-600 text-white px-3 py-1.5 rounded-full font-bold flex items-center gap-2 text-[10px] shadow-xl transform scale-95 group-hover:scale-100 transition-transform">
+                        <Play size={12} fill="currentColor" /> Watch
+                      </div>
+                    </a>
+                  )}
                 </div>
                 <div className="text-center mt-3 hidden md:block w-full">
                   <h2 className="text-xl font-black text-white leading-tight mb-2">{selectedArticle.title}</h2>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{formatDate(selectedArticle.published_at)}</span>
                 </div>
-                <a href={selectedArticle.video_url} target="_blank" rel="noopener noreferrer" className="hidden md:flex mt-6 w-full max-w-[200px] bg-white text-black py-2.5 rounded-lg font-bold items-center justify-center gap-2 hover:bg-indigo-500 hover:text-white transition-colors text-xs">
-                  <ExternalLink size={14} /> Open on YouTube
-                </a>
+                {selectedArticle.video_url && (
+                  <a href={selectedArticle.video_url} target="_blank" rel="noopener noreferrer" className="hidden md:flex mt-6 w-full max-w-[200px] bg-white text-black py-2.5 rounded-lg font-bold items-center justify-center gap-2 hover:bg-indigo-500 hover:text-white transition-colors text-xs">
+                    <ExternalLink size={14} /> Open on YouTube
+                  </a>
+                )}
               </div>
 
               {/* Right Column (Content) */}
@@ -648,9 +609,14 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                 <div className="max-w-2xl mx-auto pb-20 md:pb-0">
                   <div className="md:hidden mb-6">
                     <h2 className="text-lg font-black text-white leading-tight">{selectedArticle.title}</h2>
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
                       <span className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">{selectedArticle.set_tag}</span>
-                      <span className="text-[9px] text-slate-500 font-bold uppercase">{formatDate(selectedArticle.published_at)}</span>
+                      <span className="text-[9px] text-slate-400 font-bold uppercase">{formatDate(selectedArticle.published_at)}</span>
+                      {selectedArticle.video_url && (
+                        <a href={selectedArticle.video_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 bg-white text-black px-2.5 py-1 rounded-md font-bold text-[10px]">
+                          <ExternalLink size={11} /> YouTube
+                        </a>
+                      )}
                     </div>
                   </div>
 
@@ -678,7 +644,12 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                             a: ({ href, children, ...props }) => {
                               if (href?.startsWith('#card-')) {
                                 const cardName = decodeURIComponent(href.replace('#card-', ''));
-                                return <CardTooltip name={cardName} />;
+                                return (
+                                  <CardTooltip
+                                    name={cardName}
+                                    onTap={(name) => setZoomedCard({ officialName: name, dbName: name })}
+                                  />
+                                );
                               }
                               return (
                                 <a href={href} {...props} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">
@@ -688,7 +659,7 @@ export const PressReview: React.FC<PressReviewProps> = ({ activeSet, onViewCardI
                             }
                           }}
                         >
-                          {cleanSummary(selectedArticle.summary)}
+                          {cleanSummary(selectedArticle.summary, true)}
                         </ReactMarkdown>
                       </div>
 

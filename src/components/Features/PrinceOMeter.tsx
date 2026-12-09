@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Crown, Hammer, Scale, X, Info, TrendingUp, Target, Trash2, Gem, Layers, GitBranch, GitCompareArrows, ChevronRight, Archive, ArrowLeftRight, ChevronDown } from 'lucide-react';
 import type { Card } from '../../types';
@@ -81,7 +81,7 @@ const getFormatClassification = (area: number): {
     icon: <Hammer className="w-6 h-6" />,
     gradient: 'from-emerald-400 via-teal-500 to-cyan-500',
     bgGradient: 'from-emerald-500/20 to-teal-500/20',
-    description: 'Commons and uncos shine bright. Synergy is king—build around archetypes, not bombs.',
+    description: 'Commons and uncommons shine bright. Synergy is king—build around archetypes, not bombs.',
     emoji: '🔨'
   };
 };
@@ -165,8 +165,8 @@ const calculateAnalysis = (cards: Card[], globalMeanWR: number) => {
       },
       {
         key: 'best commons power',
-        label: 'Top commons Weakness',
-        shortLabel: 'Top commons Weakness',
+        label: 'Top Commons Weakness',
+        shortLabel: 'Top Commons Weakness',
         score: axis2Score,
         description: `Top 10 commons are ${axis2Delta >= 0 ? '+' : ''}${axis2Delta.toFixed(1)}% above format average`,
         icon: <Layers size={14} />,
@@ -174,8 +174,8 @@ const calculateAnalysis = (cards: Card[], globalMeanWR: number) => {
       },
       {
         key: 'best uncommons power',
-        label: 'Top Uncos Weakness',
-        shortLabel: 'Top Uncos Weakness',
+        label: 'Top Uncommons Weakness',
+        shortLabel: 'Top Uncommons Weakness',
         score: axis3Score,
         description: `Top 10 uncommons are ${axis3Delta >= 0 ? '+' : ''}${axis3Delta.toFixed(1)}% above format average`,
         icon: <Gem size={14} />,
@@ -304,7 +304,7 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
     const radarLabels = [
       'Bomb Dominance',
       'Commons Weakness',
-      'Uncos Weakness',
+      'Uncommons Weakness',
       'Rarity Gap',
       'Chaff Ratio'
     ];
@@ -493,7 +493,20 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
     );
   };
 
-  // Fixed tooltip component displayed outside radar
+  // Close modal on Escape
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen]);
+
+  // Fixed tooltip component displayed inside/below radar without clipping
   const RadarTooltip: React.FC = () => {
     if (hoveredPoint === null) return null;
     const axis = analysis.axes[hoveredPoint];
@@ -503,11 +516,11 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
         initial={{ opacity: 0, y: 5 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 5 }}
-        className="absolute -right-2 top-1/2 -translate-y-1/2 translate-x-full ml-3 px-3 py-2 rounded-lg bg-slate-800/95 border border-slate-700/50 shadow-xl min-w-[140px]"
+        className="mt-2 md:mt-0 md:absolute md:right-2 md:bottom-2 px-3 py-2 rounded-lg bg-slate-800/95 border border-slate-700/50 shadow-xl min-w-[140px] max-w-[220px] z-20"
       >
         <div className="text-[10px] font-medium text-slate-400 mb-1">{axis.label}</div>
         <div className="text-lg font-black text-white">{axis.score.toFixed(1)}<span className="text-sm text-slate-400">/10</span></div>
-        <div className="text-[9px] text-slate-500 mt-1 leading-tight">{axis.description}</div>
+        <div className="text-[9px] text-slate-400 mt-1 leading-tight">{axis.description}</div>
       </motion.div>
     );
   };
@@ -575,10 +588,13 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
       <AnimatePresence>
         {isModalOpen && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Prince-O-Meter"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
             onClick={() => setIsModalOpen(false)}
           >
             <motion.div
@@ -621,6 +637,7 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
                   </motion.button>
                   <button
                     onClick={() => setIsModalOpen(false)}
+                    aria-label="Close Prince-O-Meter"
                     className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center hover:bg-slate-700 transition-colors"
                   >
                     <X size={16} className="text-slate-400" />
@@ -707,20 +724,16 @@ export const PrinceOMeter: React.FC<PrinceOMeterProps> = ({ cards, globalMeanWR,
                           </div>
                         )}
 
-                        {/* Quick swap button */}
+                        {/* Active comparison summary pill */}
                         {compareAnalysis && (
-                          <motion.button
+                          <motion.div
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            onClick={() => {
-                              // Swap would require parent state - just show the button for now
-                              haptics.light();
-                            }}
-                            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800/50 text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800/50 text-xs text-slate-300"
                           >
-                            <ArrowLeftRight size={12} />
+                            <ArrowLeftRight size={12} className="text-cyan-400" />
                             <span>Comparing: {activeSet} {getFormatLabel(activeFormat)} vs {compareSet} {getFormatLabel(compareFormat!)}</span>
-                          </motion.button>
+                          </motion.div>
                         )}
                       </div>
                     </motion.div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Grid3X3, Search, Palette, Diamond, Network, HelpCircle, Maximize2 } from 'lucide-react';
 import type { Card } from '../../types';
@@ -299,6 +299,16 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
       return Math.max(2, Math.min(98, y));
     };
 
+    // Deterministic horizontal jitter for Sealed cards so dots stay stable across filter/search updates
+    const stableHash01 = (str: string): number => {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return (h >>> 0) / 4294967296;
+    };
+
     return filteredCards.map(c => ({
       card: c,
       name: c.name,
@@ -306,7 +316,7 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
       alsa: c.alsa ?? null,
       x: isDraft && c.alsa
         ? ((Math.max(minALSA, Math.min(maxALSA, c.alsa)) - minALSA) / (maxALSA - minALSA)) * 100
-        : 10 + Math.random() * 80, // Spread horizontally for Sealed
+        : 10 + stableHash01(c.name) * 80, // Deterministic horizontal spread for Sealed
       y: getYPosition(c.gih_wr!),
       colorClass: colorMode === 'mana' ? getManaColor(c.colors) : getRarityColor(c.rarity),
       dotColor: null as string | null,
@@ -479,8 +489,23 @@ const MatrixViewOverlayComponent: React.FC<MatrixViewOverlayProps> = ({
     };
   }, [isDraft, displayMaxWR, displayMinWR, yAvg]);
 
+  // Close overlay on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Card Graphs"
       className="fade-in-soft fixed inset-0 z-[1000] bg-slate-950/95 backdrop-blur-sm flex flex-col"
     >
       {/* Mobile mode selector — compact, above the title */}

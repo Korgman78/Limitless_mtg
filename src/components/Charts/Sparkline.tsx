@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { SparklineProps } from '../../types';
 import { Tooltip } from '../Common/Tooltip';
@@ -55,8 +55,9 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
   const Icon = isRising ? TrendingUp : isFalling ? TrendingDown : Minus;
 
   // ID unique pour le gradient (évite les conflits si plusieurs sparklines)
-  const gradientId = useMemo(() => `sparkline-gradient-${Math.random().toString(36).substr(2, 9)}`, []);
-  const glowId = useMemo(() => `sparkline-glow-${Math.random().toString(36).substr(2, 9)}`, []);
+  const uid = useId();
+  const gradientId = `sparkline-gradient-${uid}`;
+  const glowId = `sparkline-glow-${uid}`;
 
   const tooltipContent = (
     <div className="flex flex-col items-center gap-1 whitespace-nowrap">

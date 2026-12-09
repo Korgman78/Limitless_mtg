@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, Users, BarChart3, Clock, TrendingUp, TrendingDown, Eye, Sparkles, ChevronDown, Star, HelpCircle, Network, Swords } from 'lucide-react';
+import { Trophy, Users, BarChart3, Clock, TrendingUp, TrendingDown, Eye, Sparkles, ChevronDown, Star, HelpCircle, Network, FlaskConical, ArrowRight } from 'lucide-react';
 import { Tooltip } from '../Common/Tooltip';
 import { useSkeletons, ArchetypalSkeleton } from '../../queries/useSkeletons';
 import { ManaIcons } from '../Common';
@@ -9,10 +9,7 @@ import { extractColors, getCardImage, sortColorsWUBRG } from '../../utils/helper
 import CardImage from '../Common/CardImage';
 import { CmcStack } from './CmcStack';
 import { InsightCardList } from './InsightCardList';
-import { DeckTestPanel } from './DeckTestPanel/index';
 import { TrophyMapOverlay } from '../Overlays/TrophyMapOverlay';
-import { DraftPracticeOverlay } from '../Overlays/DraftPracticeOverlay';
-import type { DraftChallenge } from '../../utils/draftChallenge';
 
 type SkeletonCard = ArchetypalSkeleton['deck_list'][number];
 
@@ -24,13 +21,11 @@ interface TrophyDecksProps {
     activeSet: string;
     activeFormat: string;
     onCardSelect: (card: SkeletonCard) => void;
-    onFormatChange?: (format: string) => void;
-    /** Défi Draft Practice reçu par lien : ouvre l'overlay directement. */
-    draftChallenge?: DraftChallenge | null;
-    /** Résultat partagé : ouvre l'overlay sur l'écran final, en lecture seule. */
-    draftResult?: DraftChallenge | null;
-    /** Appelé quand l'overlay se ferme, pour retomber en mode normal. */
-    onDraftChallengeDone?: () => void;
+    /** Pre-selected archetype when jumping from Deck & Sealed Lab. */
+    initialArchetype?: { name: string; isAlternative: boolean } | null;
+    onInitialArchetypeConsumed?: () => void;
+    /** Opens the dedicated Deck & Sealed Lab tab in the matching mode. */
+    onOpenDeckLab?: (mode: 'sealed' | 'deck') => void;
 }
 
 type ArchFilter = 'all' | 'mono' | '2 colors' | '3 colors' | '4+ colors';
@@ -65,22 +60,28 @@ const getArchetypeSurface = (colors: string | null | undefined) => {
     };
 };
 
-export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeFormat, onCardSelect, onFormatChange, draftChallenge = null, draftResult = null, onDraftChallengeDone }) => {
+export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeFormat, onCardSelect, initialArchetype = null, onInitialArchetypeConsumed, onOpenDeckLab }) => {
     const { data: skeletons = [], isLoading } = useSkeletons(activeSet, activeFormat);
-    const [selection, setSelection] = useState<ArchSelection>({ archetype: null, isAlternative: false });
-    const [filter, setFilter] = useState<ArchFilter>('2 colors');
+    const [selection, setSelection] = useState<ArchSelection>(() =>
+        initialArchetype
+            ? { archetype: initialArchetype.name, isAlternative: initialArchetype.isAlternative }
+            : { archetype: null, isAlternative: false }
+    );
+    const [filter, setFilter] = useState<ArchFilter>(() => (initialArchetype ? 'all' : '2 colors'));
     const [showImportance, setShowImportance] = useState(true);
     const [showMethodology, setShowMethodology] = useState(false);
     const [importanceSort, setImportanceSort] = useState<'importance' | 'freq' | 'synergy' | 'wr'>('importance');
     const [deckViewFilter, setDeckViewFilter] = useState<DeckViewFilter>('all');
     const [showMap, setShowMap] = useState(false);
-    const [showPractice, setShowPractice] = useState(false);
     const isDraft = !activeFormat.toLowerCase().includes('sealed');
 
-    // Un lien (défi ou résultat partagé) ouvre Draft Practice sans le bouton.
+    // Apply archetype deep-link from Deck & Sealed Lab
     useEffect(() => {
-        if (draftChallenge || draftResult) setShowPractice(true);
-    }, [draftChallenge, draftResult]);
+        if (!initialArchetype) return;
+        setFilter('all');
+        setSelection({ archetype: initialArchetype.name, isAlternative: initialArchetype.isAlternative });
+        onInitialArchetypeConsumed?.();
+    }, [initialArchetype, onInitialArchetypeConsumed]);
 
     // Aliases pour compatibilité avec le code existant
     const selectedArch = selection.archetype;
@@ -205,7 +206,7 @@ export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeForma
                     <div className="space-y-2">
                         <div className="h-10 w-72 bg-slate-800 rounded-lg" />
                         <div className="h-4 w-48 bg-slate-900 rounded" />
-                        {/* Bouton "Test my deck" : même hauteur que l'en-tête réel */}
+                        {/* Lab shortcut pill placeholder */}
                         <div className="h-8 w-36 bg-slate-900 rounded-xl" />
                     </div>
                     <div className="h-10 w-80 bg-slate-900 rounded-xl" />
@@ -249,29 +250,21 @@ export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeForma
                             <HelpCircle size={14} />
                         </button>
                     </div>
-                    <DeckTestPanel
-                        activeSet={activeSet}
-                        activeFormat={activeFormat}
-                        onFormatChange={onFormatChange}
-                        onMatchedArchetype={(archetypeName, _format, isAlternative) => {
-                            setFilter('all');
-                            setIsAlt(isAlternative);
-                            setSelectedArch(archetypeName);
-                        }}
-                        className="inline-flex items-center gap-2 px-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 hover:bg-indigo-500/25 text-indigo-200 text-[10px] font-bold uppercase tracking-widest transition-all"
-                    />
+                    {onOpenDeckLab && (
+                        <button
+                            type="button"
+                            onClick={() => { haptics.light(); onOpenDeckLab(isDraft ? 'deck' : 'sealed'); }}
+                            className="mt-1.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500/15 to-emerald-500/10 border border-indigo-400/30 hover:border-indigo-400/55 hover:from-indigo-500/25 hover:to-emerald-500/20 text-indigo-200 text-[10px] font-bold uppercase tracking-widest transition-all group"
+                        >
+                            <FlaskConical size={12} className="text-emerald-400" />
+                            <span>{isDraft ? 'Test My Deck in Lab' : 'Optimize Pool in Lab'}</span>
+                            <ArrowRight size={11} className="text-indigo-300 transition-transform group-hover:translate-x-0.5" />
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2 w-full md:w-auto md:items-end">
                     <div className="flex w-full md:w-auto gap-2">
-                        {isDraft && (
-                            <button
-                                onClick={() => { haptics.medium(); setShowPractice(true); }}
-                                className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600/90 to-teal-600/90 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/30 text-white text-[11px] font-black uppercase tracking-widest shadow-lg shadow-emerald-900/30 transition-all"
-                            >
-                                <Swords size={15} /> Draft Practice
-                            </button>
-                        )}
                         <button
                             onClick={() => { haptics.light(); setShowMap(true); }}
                             className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600/90 to-indigo-600/90 hover:from-purple-500 hover:to-indigo-500 border border-purple-400/30 text-white text-[11px] font-black uppercase tracking-widest shadow-lg shadow-purple-900/30 transition-all"
@@ -433,10 +426,13 @@ export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeForma
 
                                 <div className="flex items-end justify-between h-24 gap-2 px-4 border-b border-slate-800 pb-1">
 
-                                    {[1, 2, 3, 4, 5, 6, 7].map((num) => {
+                                    {(() => {
+                                        const curveNums = [1, 2, 3, 4, 5, 6, 7];
+                                        const maxCurveVal = Math.max(10, ...curveNums.map((n) => Number(skeleton.avg_mana_curve[n.toString()] || 0)));
+                                        return curveNums.map((num) => {
                                         const cmc = num.toString();
                                         const val = Number(skeleton.avg_mana_curve[cmc] || 0);
-                                        const height = Math.max((val / 10) * 100, 2);
+                                        const height = Math.min(100, Math.max((val / maxCurveVal) * 100, 2));
                                         const isMode = stats?.modeCmc === cmc;
                                         return (
                                             <div key={cmc} className="flex-1 flex flex-col items-center gap-2 group h-full justify-end relative">
@@ -446,14 +442,15 @@ export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeForma
                                                     className={`w-full rounded-t-md relative border-x border-t shadow-lg transition-colors ${isMode ? 'bg-gradient-to-t from-orange-600 to-yellow-400 border-orange-400/30' : 'bg-gradient-to-t from-indigo-600 to-cyan-400 border-indigo-400/10'
                                                         }`}
                                                 >
-                                                    <div className="absolute -top-6 left-0 right-0 text-center text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-all uppercase">
+                                                    <div className="absolute -top-6 left-0 right-0 text-center text-[10px] font-bold text-white opacity-90 md:opacity-0 md:group-hover:opacity-100 transition-all uppercase">
                                                         {val}
                                                     </div>
                                                 </motion.div>
-                                                <span className={`text-[10px] font-black ${isMode ? 'text-orange-400' : 'text-slate-700'} uppercase`}>{cmc}</span>
+                                                <span className={`text-[10px] font-black ${isMode ? 'text-orange-400' : 'text-slate-400'} uppercase`}>{cmc}</span>
                                             </div>
                                         )
-                                    })}
+                                        });
+                                    })()}
                                 </div>
                             </div>
 
@@ -874,19 +871,6 @@ export const TrophyDecks: React.FC<TrophyDecksProps> = ({ activeSet, activeForma
                     <TrophyMapOverlay activeSet={activeSet} activeFormat={activeFormat} skeletons={skeletons} onClose={() => setShowMap(false)} />
                 )}
             </AnimatePresence>
-
-            {/* Draft Practice (replay mythic draft pods) */}
-            <AnimatePresence>
-                {showPractice && (
-                    <DraftPracticeOverlay
-                        activeSet={activeSet}
-                        challenge={draftChallenge}
-                        result={draftResult}
-                        onClose={() => { setShowPractice(false); onDraftChallengeDone?.(); }}
-                    />
-                )}
-            </AnimatePresence>
-
         </div>
     );
 };

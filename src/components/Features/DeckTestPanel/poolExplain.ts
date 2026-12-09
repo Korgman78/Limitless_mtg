@@ -13,10 +13,6 @@ export const scoreDeltaToWr = (scoreDelta: number): number =>
 export const formatSigned = (value: number, digits = 1): string =>
   `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(digits)}`;
 
-// Libelle court d'un build : "UBr · 84.2".
-export const buildTabLabel = (build: SealedDeckResult): string =>
-  `${build.archetype} · ${build.score.toFixed(1)}`;
-
 export type BuildDiff = {
   removed: Array<{ name: string; qty: number }>;
   added: Array<{ name: string; qty: number }>;

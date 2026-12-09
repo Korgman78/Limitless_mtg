@@ -6,3 +6,4 @@ export { CardSynergiesOverlay } from './CardSynergiesOverlay';
 export { TrophyMapOverlay } from './TrophyMapOverlay';
 export { DraftPracticeOverlay } from './DraftPracticeOverlay';
 export { GuideOverlay } from './GuideOverlay';
+export { CommandPalette } from './CommandPalette';

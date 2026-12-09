@@ -122,12 +122,14 @@ function computeTrophyFreqs(trophies: any[]): Map<string, number> {
 
 // ── Supabase fetchers ──────────────────────────────────────────────────────────
 
-async function fetchAllPages(table: string, query: any) {
-  // supabase-js handles pagination automatically for select
+async function fetchQueryData(query: any) {
   const { data, error } = await query
   if (error) throw error
   return data || []
 }
+
+const TROPHY_PAGE_SIZE = 1000
+const TROPHY_MAX_PAGES = 15
 
 async function fetchTrophyDecks(
   setCode: string,
@@ -135,15 +137,28 @@ async function fetchTrophyDecks(
   from: Date,
   to: Date,
 ): Promise<any[]> {
-  const { data, error } = await supabase
-    .from('trophy_decks')
-    .select('cardlist')
-    .eq('set_code', setCode)
-    .eq('format', format)
-    .gte('trophy_time', from.toISOString())
-    .lt('trophy_time', to.toISOString())
-  if (error) throw error
-  return data || []
+  const allRows: any[] = []
+  const fromIso = from.toISOString()
+  const toIso = to.toISOString()
+
+  for (let page = 0; page < TROPHY_MAX_PAGES; page++) {
+    const offset = page * TROPHY_PAGE_SIZE
+    const { data, error } = await supabase
+      .from('trophy_decks')
+      .select('cardlist')
+      .eq('set_code', setCode)
+      .eq('format', format)
+      .gte('trophy_time', fromIso)
+      .lt('trophy_time', toIso)
+      .order('id', { ascending: true })
+      .range(offset, offset + TROPHY_PAGE_SIZE - 1)
+    if (error) throw error
+    const rows = data || []
+    allRows.push(...rows)
+    if (rows.length < TROPHY_PAGE_SIZE) break
+  }
+
+  return allRows
 }
 
 // ── Main hook ──────────────────────────────────────────────────────────────────
@@ -192,8 +207,7 @@ export function useMetagamePulse(
       const [archetypesRaw, cardsRaw, currentTrophies, previousTrophies] =
         await Promise.all([
           // Archetypes
-          fetchAllPages(
-            'archetype_stats',
+          fetchQueryData(
             supabase
               .from('archetype_stats')
               .select('archetype_name, colors, win_rate, win_rate_history, games_count, initial_wr')
@@ -201,8 +215,7 @@ export function useMetagamePulse(
               .eq('format', activeFormat),
           ),
           // Cards — commons & uncommons, Global context only
-          fetchAllPages(
-            'card_stats',
+          fetchQueryData(
             supabase
               .from('card_stats')
               .select('card_name, rarity, colors, gih_wr, win_rate_history, alsa, alsa_history, initial_wr, initial_alsa')
