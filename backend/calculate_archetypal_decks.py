@@ -283,9 +283,10 @@ def cluster_decks(decks):
     random.seed(42)
 
     # 1. Représentation des decks par sets de noms de cartes (sans basics)
+    basic_lands = {'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'}
     deck_sets = []
     for d in decks:
-        s = set(name for name in d.get('cardlist', {}).keys() if 'Island' not in name and 'Plains' not in name and 'Swamp' not in name and 'Mountain' not in name and 'Forest' not in name)
+        s = set(name for name in d.get('cardlist', {}).keys() if name not in basic_lands)
         deck_sets.append(s)
 
     # 2. Seed selection sur échantillon (évite le biais des premiers decks)
@@ -338,7 +339,7 @@ def cluster_decks(decks):
             for d in group:
                 weight = get_trophy_weight(d.get('trophy_time'))
                 for name, qty in d.get('cardlist', {}).items():
-                    if 'Island' not in name and 'Plains' not in name and 'Swamp' not in name and 'Mountain' not in name and 'Forest' not in name:
+                    if name not in basic_lands:
                         weighted_counts[name] += weight * qty
             return set(name for name, _ in weighted_counts.most_common(15))
 
@@ -899,7 +900,7 @@ if __name__ == "__main__":
     print("🔧 CONFIGURATION DEBUG")
     print("=" * 60)
     print(f"   SUPABASE_URL: {SUPABASE_URL[:50] if SUPABASE_URL else 'MISSING'}...")
-    print(f"   SUPABASE_KEY: {'*' * 10 + SUPABASE_KEY[-10:] if SUPABASE_KEY else 'MISSING'}")
+    print(f"   SUPABASE_KEY: {'SET' if SUPABASE_KEY else 'MISSING'}")
     print(f"   TARGET_SET_CODES: {TARGET_SET_CODES}")
     print(f"   TARGET_FORMATS: {TARGET_FORMATS}")
     print("=" * 60)

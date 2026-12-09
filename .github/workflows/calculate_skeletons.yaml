@@ -1,11 +1,20 @@
 name: Daily Archetypal Skeleton Calculation
 
 on:
+  # Exécuté automatiquement chaque jour via Daily Trophy Decks Pipeline (étape 3/3).
+  # Déclenché aussi après un lancement manuel de Daily Synergy Calculation, ou manuellement ici.
   workflow_run:
     workflows: ["Daily Synergy Calculation"]
     types:
       - completed
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archetypal-skeletons
+  cancel-in-progress: false
 
 jobs:
   calculate-skeletons:

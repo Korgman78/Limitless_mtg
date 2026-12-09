@@ -144,14 +144,26 @@ def run_enrichment(set_code):
     """
     start_time = time.time()
     
-    # 1. Lire Supabase
+    # 1. Lire Supabase (avec pagination complète au-delà de la limite 1000 PostgREST)
     print(f"🔍 Recherche des cartes existantes dans Supabase pour {set_code}...")
-    select_url = f"{SUPABASE_URL}/rest/v1/card_stats?select=id,card_name,set_code,format,filter_context&set_code=eq.{set_code}"
-    resp = requests.get(select_url, headers=HEADERS_SUPABASE)
-    if resp.status_code != 200:
-        print(f"❌ Erreur Supabase: {resp.text}")
-        return
-    supabase_rows = resp.json()
+    supabase_rows = []
+    page_size = 1000
+    offset = 0
+    while True:
+        select_url = (
+            f"{SUPABASE_URL}/rest/v1/card_stats"
+            f"?select=id,card_name,set_code,format,filter_context"
+            f"&set_code=eq.{set_code}&order=id&limit={page_size}&offset={offset}"
+        )
+        resp = requests.get(select_url, headers=HEADERS_SUPABASE, timeout=30)
+        if resp.status_code != 200:
+            print(f"❌ Erreur Supabase (offset={offset}): {resp.text}")
+            return
+        page = resp.json()
+        supabase_rows.extend(page)
+        if len(page) < page_size:
+            break
+        offset += page_size
     print(f"✅ {len(supabase_rows)} lignes trouvées.")
 
     unique_names = list(set(row['card_name'] for row in supabase_rows))
