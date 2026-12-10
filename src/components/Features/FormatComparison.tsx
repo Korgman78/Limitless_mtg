@@ -248,7 +248,7 @@ export const FormatComparison: React.FC<FormatComparisonProps> = ({ activeSet, o
               </button>
             </div>
             <span className="text-[11px] text-slate-500">
-              {showQuadrant ? 'ALSA pick discipline vs baseline-adjusted WR' : `${sorted.length} cards`}
+              {showQuadrant ? `${sorted.length} cards · Pick order vs adjusted WR` : `${sorted.length} cards`}
             </span>
           </div>
         )}

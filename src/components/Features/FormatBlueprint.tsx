@@ -8,7 +8,6 @@ import type { Card, Deck } from '../../types';
 import { normalizeRarity, extractColors } from '../../utils/helpers';
 import { Tooltip } from '../Common/Tooltip';
 import { PrinceOMeter } from './PrinceOMeter';
-import { FormatBlueprintMechanics, buildMechanicsAndFixing } from './FormatBlueprintMechanics';
 import { useFormatBalance } from '../../queries/useFormatBalance';
 import { useCardImages } from '../../queries/useCardImages';
 import { FORMAT_OPTIONS, RARITY_STYLES } from '../../constants';
@@ -121,7 +120,7 @@ const getFormatShort = (format: string): string => {
 
 export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, globalMeanWR, activeSet, activeFormat, onCardSelect }) => {
   const [isExpanded, setIsExpanded] = useState(true);
-  const [activeTab, setActiveTab] = useState<'rarity' | 'color' | 'cmc' | 'removal' | 'mechanics'>('rarity');
+  const [activeTab, setActiveTab] = useState<'rarity' | 'color' | 'cmc' | 'removal'>('rarity');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [statsMode, setStatsMode] = useState<'all' | 'top10' | 'bottom10'>('all');
   const [cmcRarityMode, setCmcRarityMode] = useState<'cu' | 'all'>('cu');
@@ -529,19 +528,14 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
       })
       .sort((a, b) => b.delta - a.delta);
 
-    const mechanicsAtlas = buildMechanicsAndFixing(validCards, metaByName, globalMeanWR);
-    const hasMechanicsData = mechanicsAtlas.mechanics.length > 0 || mechanicsAtlas.fixingGroups.length > 0;
-
     return {
       rarityStats,
       colorStats,
       cmcStats,
       removalStats,
-      mechanicsAtlas,
       tempoVerdict,
       hasCmcData,
       hasRemovalData,
-      hasMechanicsData,
       overallVariance,
       totalCards: validCards.length,
       formatBalance,
@@ -552,15 +546,13 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
     if (cardCatalogLoading) return;
     if (activeTab === 'cmc' && !stats.hasCmcData) setActiveTab('rarity');
     else if (activeTab === 'removal' && !stats.hasRemovalData) setActiveTab('rarity');
-    else if (activeTab === 'mechanics' && !stats.hasMechanicsData) setActiveTab('rarity');
-  }, [activeTab, cardCatalogLoading, stats.hasCmcData, stats.hasRemovalData, stats.hasMechanicsData]);
+  }, [activeTab, cardCatalogLoading, stats.hasCmcData, stats.hasRemovalData]);
 
   const activeStats =
     activeTab === 'rarity' ? stats.rarityStats
       : activeTab === 'color' ? stats.colorStats
         : activeTab === 'cmc' ? stats.cmcStats
-          : activeTab === 'removal' ? stats.removalStats
-            : [];
+          : stats.removalStats;
 
   const toggleRow = (key: string) => {
     setExpandedRow(prev => prev === key ? null : key);
@@ -687,8 +679,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                       { id: 'rarity' as const, short: 'Rarity', full: 'By Rarity', show: true },
                       { id: 'color' as const, short: 'Color', full: 'By Color', show: true },
                       { id: 'cmc' as const, short: 'CMC', full: 'By CMC', show: stats.hasCmcData },
-                      { id: 'removal' as const, short: 'Rem.', full: 'Removal', show: stats.hasRemovalData },
-                      { id: 'mechanics' as const, short: 'Mech.', full: 'Mechanics', show: stats.hasMechanicsData },
+                      { id: 'removal' as const, short: 'Removal', full: 'Removal', show: stats.hasRemovalData },
                     ]).filter(t => t.show).map(tab => (
                       <button
                         key={tab.id}
@@ -884,19 +875,7 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                 )}
               </div>
 
-              {/* Mechanics & Fixing tab */}
-              {activeTab === 'mechanics' ? (
-                <FormatBlueprintMechanics
-                  mechanics={stats.mechanicsAtlas.mechanics}
-                  fixingGroups={stats.mechanicsAtlas.fixingGroups}
-                  totalFixers={stats.mechanicsAtlas.totalFixers}
-                  globalMeanWR={globalMeanWR}
-                  isSealed={isSealed}
-                  resetKey={`${activeSet}-${activeFormat}`}
-                  onCardSelect={onCardSelect}
-                />
-              ) : (
-              /* Stats with Accordion */
+              {/* Stats with Accordion */}
               <div className="space-y-1">
                 {activeStats.length === 0 ? (
                   <div className="p-6 rounded-xl border border-dashed border-slate-800 text-center text-xs text-slate-500">
@@ -1099,7 +1078,6 @@ export const FormatBlueprint: React.FC<FormatBlueprintProps> = ({ cards, decks, 
                 </>
                 )}
               </div>
-              )}
 
               {/* Balance Gauges */}
               {stats.formatBalance.deckCount > 0 && (() => {

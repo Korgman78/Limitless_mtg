@@ -41,6 +41,20 @@ const classifyQuadrant = (alsaShift: number, wrShift: number): QuadrantId => {
   return 'wheels';
 };
 
+const formatPickOrder = (
+  alsaShift: number,
+  labelA: string,
+  labelB: string,
+): { text: string; tone: string } => {
+  if (Math.abs(alsaShift) < 0.005) {
+    return { text: 'Same ALSA', tone: 'text-slate-400' };
+  }
+  if (alsaShift < 0) {
+    return { text: `${labelA} ${Math.abs(alsaShift).toFixed(2)} earlier`, tone: 'text-cyan-300' };
+  }
+  return { text: `${labelB} ${Math.abs(alsaShift).toFixed(2)} earlier`, tone: 'text-indigo-300' };
+};
+
 export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, onSelect }) => {
   const [activeQuad, setActiveQuad] = useState<QuadrantId | null>(null);
   const [hovered, setHovered] = useState<{ row: CompareRow; px: number; py: number } | null>(null);
@@ -88,10 +102,11 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
     return out;
   }, [points]);
 
+  // Ordered [TL, TR, BL, BR] so the mobile 2x2 chip grid mirrors the 2x2 plot directly below it.
   const quads: Array<{
     id: QuadrantId;
-    label: string;
-    shortDesc: string;
+    line1: string;
+    line2: string;
     Icon: typeof Sparkles;
     chipActive: string;
     chipIdle: string;
@@ -99,17 +114,26 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
   }> = [
     {
       id: 'secrets',
-      label: `${labelA} Secrets`,
-      shortDesc: `${labelA} drafts earlier & wins more`,
+      line1: `Better for ${labelA}`,
+      line2: `${labelA} picks earlier`,
       Icon: Flame,
       chipActive: 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200',
       chipIdle: 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-emerald-500/40',
       accentText: 'text-emerald-400',
     },
     {
+      id: 'wheels',
+      line1: `Better for ${labelA}`,
+      line2: `${labelB} picks earlier`,
+      Icon: Sparkles,
+      chipActive: 'bg-amber-500/20 border-amber-400/60 text-amber-200',
+      chipIdle: 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-amber-500/40',
+      accentText: 'text-amber-400',
+    },
+    {
       id: 'easy',
-      label: 'Earlier Picks',
-      shortDesc: `${labelA} drafts earlier, ${labelB} keeps pace`,
+      line1: `Better for ${labelB}`,
+      line2: `${labelA} picks earlier`,
       Icon: Zap,
       chipActive: 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200',
       chipIdle: 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-cyan-500/40',
@@ -117,23 +141,16 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
     },
     {
       id: 'traps',
-      label: 'Overdrafted Traps',
-      shortDesc: `${labelB} takes earlier, ${labelA} avoids`,
+      line1: `Better for ${labelB}`,
+      line2: `${labelB} picks earlier`,
       Icon: ShieldAlert,
       chipActive: 'bg-rose-500/20 border-rose-400/60 text-rose-200',
       chipIdle: 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-rose-500/40',
       accentText: 'text-rose-400',
     },
-    {
-      id: 'wheels',
-      label: 'Wheel Build-Arounds',
-      shortDesc: `${labelA} waits/wheels & still crushes`,
-      Icon: Sparkles,
-      chipActive: 'bg-amber-500/20 border-amber-400/60 text-amber-200',
-      chipIdle: 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-amber-500/40',
-      accentText: 'text-amber-400',
-    },
   ];
+
+  const activeQuadMeta = quads.find(q => q.id === (activeQuad ?? 'secrets')) ?? quads[0];
 
   const spotlightRows = useMemo(() => {
     const targetQuad: QuadrantId = activeQuad ?? 'secrets';
@@ -146,14 +163,14 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
   if (validRows.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center text-xs text-slate-500">
-        ALSA pick-order data isn&apos;t available for this comparison (Quadrant requires Draft formats).
+        Pick-order (ALSA) data is only available for Draft formats.
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      {/* Quadrant interactive chips */}
+      {/* Quadrant interactive chips (2x2 mirrors the 2x2 plot on mobile) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {quads.map(q => {
           const isOn = activeQuad === q.id;
@@ -161,48 +178,60 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
             <button
               key={q.id}
               onClick={() => setActiveQuad(prev => (prev === q.id ? null : q.id))}
-              className={`flex flex-col gap-0.5 px-3 py-2 rounded-xl border text-left transition-all ${
+              className={`flex flex-col gap-0.5 px-2.5 sm:px-3 py-2 rounded-xl border text-left transition-all ${
                 isOn ? q.chipActive : q.chipIdle
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-black">
-                  <q.Icon size={12} className={q.accentText} />
-                  {q.label}
+                <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black truncate">
+                  <q.Icon size={12} className={`${q.accentText} shrink-0`} />
+                  <span className="truncate">{q.line1}</span>
                 </span>
-                <span className="text-[10px] font-mono font-bold opacity-80">{counts[q.id]}</span>
+                <span className="text-[10px] font-mono font-bold opacity-80 shrink-0">{counts[q.id]}</span>
               </div>
-              <span className="text-[10px] opacity-70 truncate">{q.shortDesc}</span>
+              <span className="text-[10px] opacity-75 truncate">{q.line2}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Main SVG / HTML Scatter Quadrant */}
+      {/* Main Scatter Quadrant */}
       <div className="relative rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900/90 to-slate-950 p-3 md:p-4 overflow-hidden">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-1.5">
-            <Crosshair size={13} className="text-cyan-400" />
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-300">
-              Draft Discipline vs Performance Lift
-            </span>
-            <Tooltip content={
-              <div className="max-w-[260px] text-[10px] leading-relaxed space-y-1">
-                <p><strong className="text-white">Horizontal (ALSA shift):</strong> left = {labelA} players draft it earlier than {labelB} players.</p>
-                <p><strong className="text-white">Vertical (Baseline-adjusted WR shift):</strong> top = outperforms more for {labelA} players after stripping global skill edge.</p>
-              </div>
-            }>
-              <HelpCircle size={13} className="text-slate-500 hover:text-slate-300 cursor-help" />
-            </Tooltip>
+        <div className="flex items-start justify-between gap-2 mb-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <Crosshair size={13} className="text-cyan-400 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-200">
+                Pick Order vs Win Rate
+              </span>
+              <Tooltip content={
+                <div className="max-w-[270px] text-[10px] leading-relaxed space-y-1.5">
+                  <p><strong className="text-white">Pick order (left/right):</strong> ALSA difference. Left = {labelA} takes it earlier; right = {labelB} takes it earlier.</p>
+                  <p><strong className="text-white">WR shift (up/down):</strong> Win rate vs each group&apos;s average (in pts), removing the baseline gap between {labelA} and {labelB} players.</p>
+                </div>
+              }>
+                <HelpCircle size={13} className="text-slate-500 hover:text-slate-300 cursor-help shrink-0" />
+              </Tooltip>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
+              Pick order (ALSA) vs win rate for {labelA} vs {labelB} players, adjusted for each group&apos;s average.
+            </p>
           </div>
           {activeQuad && (
             <button
               onClick={() => setActiveQuad(null)}
-              className="text-[10px] font-bold text-indigo-300 hover:text-white transition-colors"
+              className="text-[10px] font-bold text-indigo-300 hover:text-white transition-colors shrink-0 mt-0.5"
             >
               Show all ({validRows.length})
             </button>
           )}
+        </div>
+
+        {/* Top Y-Axis Caption (outside plot frame to prevent dot/corner overlap) */}
+        <div className="text-center mb-1.5">
+          <span className="inline-block text-[10px] font-bold text-emerald-300/90">
+            ↑ Better for {labelA} (+{maxY.toFixed(1)} pts)
+          </span>
         </div>
 
         {/* Plot Area */}
@@ -222,45 +251,34 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
           <div className="absolute left-1/2 top-0 bottom-0 w-px bg-slate-700/70 pointer-events-none" />
           <div className="absolute top-1/2 left-0 right-0 h-px bg-slate-700/70 pointer-events-none" />
 
-          {/* Corner Labels */}
-          <div className="absolute top-2 left-2.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400/70 pointer-events-none">
-            {labelA} Secrets
+          {/* Corner Labels (exact 1:1 mirror of the 4 chips above) */}
+          <div className={`absolute top-2 left-2.5 leading-tight pointer-events-none transition-opacity ${activeQuad && activeQuad !== 'secrets' ? 'opacity-30' : 'opacity-100'}`}>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-400/85">Better for {labelA}</div>
+            <div className="text-[9px] text-emerald-300/65">{labelA} picks earlier</div>
           </div>
-          <div className="absolute top-2 right-2.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-400/70 pointer-events-none text-right">
-            Wheel Gems
+          <div className={`absolute top-2 right-2.5 leading-tight text-right pointer-events-none transition-opacity ${activeQuad && activeQuad !== 'wheels' ? 'opacity-30' : 'opacity-100'}`}>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-400/85">Better for {labelA}</div>
+            <div className="text-[9px] text-amber-300/65">{labelB} picks earlier</div>
           </div>
-          <div className="absolute bottom-2 left-2.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-cyan-400/70 pointer-events-none">
-            Earlier Picks
+          <div className={`absolute bottom-2 left-2.5 leading-tight pointer-events-none transition-opacity ${activeQuad && activeQuad !== 'easy' ? 'opacity-30' : 'opacity-100'}`}>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-cyan-400/85">Better for {labelB}</div>
+            <div className="text-[9px] text-cyan-300/65">{labelA} picks earlier</div>
           </div>
-          <div className="absolute bottom-2 right-2.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-rose-400/70 pointer-events-none text-right">
-            Traps
-          </div>
-
-          {/* Axis Edge Captions */}
-          <div className="absolute top-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-slate-400 pointer-events-none">
-            +{maxY.toFixed(1)}pp better for {labelA}
-          </div>
-          <div className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-slate-400 pointer-events-none">
-            −{maxY.toFixed(1)}pp
-          </div>
-          <div className="absolute left-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/85 text-[9px] font-bold text-cyan-300/85 pointer-events-none">
-            <span className="sm:hidden">−{maxX.toFixed(2)}p</span>
-            <span className="hidden sm:inline">← {labelA} earlier (−{maxX.toFixed(2)}p)</span>
-          </div>
-          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/85 text-[9px] font-bold text-indigo-300/85 pointer-events-none">
-            <span className="sm:hidden">+{maxX.toFixed(2)}p</span>
-            <span className="hidden sm:inline">{labelB} earlier (+{maxX.toFixed(2)}p) →</span>
+          <div className={`absolute bottom-2 right-2.5 leading-tight text-right pointer-events-none transition-opacity ${activeQuad && activeQuad !== 'traps' ? 'opacity-30' : 'opacity-100'}`}>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-rose-400/85">Better for {labelB}</div>
+            <div className="text-[9px] text-rose-300/65">{labelB} picks earlier</div>
           </div>
 
           {/* Dots */}
           {points.map(p => {
             const dimmed = activeQuad !== null && p.quad !== activeQuad;
             const isHov = hovered?.row.key === p.row.key;
+            const pickInfo = formatPickOrder(p.row.alsaShift, labelA, labelB);
             return (
               <button
                 key={p.row.key}
                 type="button"
-                aria-label={`${p.row.label}: ALSA shift ${p.row.alsaShift.toFixed(2)}, WR shift ${fmtShift(p.row.shift)}`}
+                aria-label={`${p.row.label}: ${pickInfo.text}, WR shift ${fmtShift(p.row.shift)} pts`}
                 onClick={() => onSelect(p.row)}
                 onMouseEnter={() => setHovered({ row: p.row, px: p.xPct, py: p.yPct })}
                 onFocus={() => setHovered({ row: p.row, px: p.xPct, py: p.yPct })}
@@ -282,103 +300,143 @@ export const SkillQuadrant: React.FC<SkillQuadrantProps> = ({ rows, settings, on
           })}
 
           {/* Rich Hover Card Preview (Desktop) — flips left/right & top/bottom cleanly */}
-          {hovered && (
-            <div
-              style={{
-                ...(hovered.px <= 50
-                  ? { left: `${Math.min(54, hovered.px + 3)}%` }
-                  : { right: `${Math.min(54, 100 - hovered.px + 3)}%` }),
-                ...(hovered.py <= 55
-                  ? { top: `${Math.min(56, hovered.py + 4)}%` }
-                  : { bottom: `${Math.min(56, 100 - hovered.py + 4)}%` }),
-              }}
-              className="hidden sm:flex items-center gap-2.5 absolute z-40 pointer-events-none p-2.5 rounded-xl bg-slate-950/95 border border-slate-700 shadow-2xl w-[240px]"
-            >
-              <CardImage
-                src={getCardImage(hovered.row.label)}
-                alt={hovered.row.label}
-                className="w-12 h-[4.2rem] rounded object-cover bg-slate-900 border border-slate-700 shrink-0"
-              />
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center gap-1.5">
-                  {hovered.row.rarity && (
-                    <span className={`text-[9px] font-black px-1 rounded border ${RARITY_STYLES[hovered.row.rarity]}`}>
-                      {hovered.row.rarity}
-                    </span>
-                  )}
-                  <span className="text-xs font-black text-white truncate">{hovered.row.label}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono">
-                  <span className="text-slate-400">ALSA Δ</span>
-                  <span className={`text-right font-bold ${(hovered.row.alsaShift ?? 0) < 0 ? 'text-cyan-300' : 'text-rose-300'}`}>
-                    {(hovered.row.alsaShift ?? 0) > 0 ? '+' : ''}{hovered.row.alsaShift?.toFixed(2)}
-                  </span>
-                  <span className="text-slate-400">WR Δ</span>
-                  <span className={`text-right font-bold ${hovered.row.shift >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {fmtShift(hovered.row.shift)}pp
-                  </span>
-                  <span className="text-slate-500">{labelA}</span>
-                  <span className="text-right text-slate-300">
-                    A{hovered.row.alsaA?.toFixed(1)} · {hovered.row.rawA?.toFixed(1)}%
-                  </span>
-                  <span className="text-slate-500">{labelB}</span>
-                  <span className="text-right text-slate-300">
-                    A{hovered.row.alsaB?.toFixed(1)} · {hovered.row.rawB?.toFixed(1)}%
-                  </span>
+          {hovered && (() => {
+            const pickInfo = formatPickOrder(hovered.row.alsaShift ?? 0, labelA, labelB);
+            return (
+              <div
+                style={{
+                  ...(hovered.px <= 50
+                    ? { left: `${Math.min(50, hovered.px + 3)}%` }
+                    : { right: `${Math.min(50, 100 - hovered.px + 3)}%` }),
+                  ...(hovered.py <= 55
+                    ? { top: `${Math.min(54, hovered.py + 4)}%` }
+                    : { bottom: `${Math.min(54, 100 - hovered.py + 4)}%` }),
+                }}
+                className="hidden sm:flex items-center gap-2.5 absolute z-40 pointer-events-none p-2.5 rounded-xl bg-slate-950/95 border border-slate-700 shadow-2xl w-[276px]"
+              >
+                <CardImage
+                  src={getCardImage(hovered.row.label)}
+                  alt={hovered.row.label}
+                  className="w-12 h-[4.2rem] rounded object-cover bg-slate-900 border border-slate-700 shrink-0"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    {hovered.row.rarity && (
+                      <span className={`text-[9px] font-black px-1 rounded border ${RARITY_STYLES[hovered.row.rarity]}`}>
+                        {hovered.row.rarity}
+                      </span>
+                    )}
+                    <span className="text-xs font-black text-white truncate">{hovered.row.label}</span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 text-[10px] tabular-nums">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Pick order</span>
+                      <span className={`font-bold ${pickInfo.tone}`}>{pickInfo.text}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">WR shift</span>
+                      <span className={`font-bold ${hovered.row.shift >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {fmtShift(hovered.row.shift)} pts
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/80">
+                      <span className="inline-flex items-center gap-1 text-slate-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                        {labelA}
+                      </span>
+                      <span className="text-slate-200 font-mono">
+                        ALSA {hovered.row.alsaA?.toFixed(1)} · {fmtShift(hovered.row.a)} ({hovered.row.rawA?.toFixed(1)}%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-slate-400">
+                        <span className="h-1.5 w-1.5 rounded-full border border-indigo-400 bg-slate-950" />
+                        {labelB}
+                      </span>
+                      <span className="text-slate-200 font-mono">
+                        ALSA {hovered.row.alsaB?.toFixed(1)} · {fmtShift(hovered.row.b)} ({hovered.row.rawB?.toFixed(1)}%)
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
+        </div>
+
+        {/* Bottom Y-Axis & Horizontal Pick-Order Captions (outside plot frame) */}
+        <div className="mt-1.5 space-y-1">
+          <div className="text-center">
+            <span className="inline-block text-[10px] font-bold text-rose-300/90">
+              ↓ Better for {labelB} (−{maxY.toFixed(1)} pts)
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
+            <span className="text-cyan-300/90">← {labelA} picks earlier</span>
+            <span className="hidden sm:inline text-slate-500 font-medium">
+              Pick order (ALSA · ±{maxX.toFixed(2)})
+            </span>
+            <span className="text-indigo-300/90 text-right">{labelB} picks earlier →</span>
+          </div>
         </div>
       </div>
 
       {/* Actionable Top Cards List for Active Quadrant (works seamlessly on Mobile & Desktop) */}
       <div className="rounded-xl border border-slate-800/80 bg-slate-900/40 p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Spotlight · {quads.find(q => q.id === (activeQuad ?? 'secrets'))?.label}
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate">
+            Spotlight · {activeQuadMeta.line1} · {activeQuadMeta.line2}
           </span>
-          <span className="text-[10px] text-slate-500">Tap a card to inspect</span>
+          <span className="text-[10px] text-slate-500 shrink-0">Tap to inspect</span>
         </div>
         {spotlightRows.length === 0 ? (
           <p className="text-xs text-slate-500 py-2">No cards fall in this quadrant with the current filters.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
-            {spotlightRows.map(({ row }) => (
-              <button
-                key={row.key}
-                onClick={() => onSelect(row)}
-                className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800/70 hover:border-slate-600 hover:bg-slate-800/60 transition-all text-left"
-              >
-                <CardImage
-                  src={getCardImage(row.label)}
-                  alt={row.label}
-                  className="w-8 h-11 rounded object-cover bg-slate-950 border border-slate-800 shrink-0"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    {row.rarity && (
-                      <span className={`text-[8px] font-black px-1 rounded border ${RARITY_STYLES[row.rarity]}`}>
-                        {row.rarity}
+            {spotlightRows.map(({ row }) => {
+              const pickInfo = formatPickOrder(row.alsaShift ?? 0, labelA, labelB);
+              return (
+                <button
+                  key={row.key}
+                  onClick={() => onSelect(row)}
+                  className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800/70 hover:border-slate-600 hover:bg-slate-800/60 transition-all text-left"
+                >
+                  <CardImage
+                    src={getCardImage(row.label)}
+                    alt={row.label}
+                    className="w-8 h-11 rounded object-cover bg-slate-950 border border-slate-800 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      {row.rarity && (
+                        <span className={`text-[8px] font-black px-1 rounded border ${RARITY_STYLES[row.rarity]}`}>
+                          {row.rarity}
+                        </span>
+                      )}
+                      <span className="text-xs font-bold text-slate-200 truncate">{row.label}</span>
+                    </div>
+                    <div
+                      title={`${labelA} ALSA vs ${labelB} ALSA`}
+                      className="flex items-center gap-2 mt-0.5 text-[10px] font-mono text-slate-500"
+                    >
+                      <span>
+                        ALSA <span className="text-cyan-300/90">{row.alsaA?.toFixed(1)}</span> vs{' '}
+                        <span className="text-indigo-300/90">{row.alsaB?.toFixed(1)}</span>
                       </span>
-                    )}
-                    <span className="text-xs font-bold text-slate-200 truncate">{row.label}</span>
+                      <span className="hidden sm:inline">· {fmtGames(row.gamesA)} / {fmtGames(row.gamesB)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-0.5 text-[10px] font-mono text-slate-500">
-                    <span>ALSA {row.alsaA?.toFixed(1)} vs {row.alsaB?.toFixed(1)}</span>
-                    <span className="hidden sm:inline">· {fmtGames(row.gamesA)} / {fmtGames(row.gamesB)}</span>
+                  <div className="text-right shrink-0">
+                    <div className={`text-[11px] font-black tabular-nums ${row.shift >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {fmtShift(row.shift)} pts
+                    </div>
+                    <div className={`text-[10px] font-medium tabular-nums ${pickInfo.tone}`}>
+                      {pickInfo.text}
+                    </div>
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className={`text-[11px] font-black tabular-nums ${row.shift >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {fmtShift(row.shift)}pp
-                  </div>
-                  <div className={`text-[10px] font-mono tabular-nums ${(row.alsaShift ?? 0) <= 0 ? 'text-cyan-400' : 'text-amber-400'}`}>
-                    {(row.alsaShift ?? 0) > 0 ? '+' : ''}{row.alsaShift?.toFixed(2)}p
-                  </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

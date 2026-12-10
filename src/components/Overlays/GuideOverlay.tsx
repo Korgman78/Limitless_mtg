@@ -41,13 +41,13 @@ const SECTIONS: GuideSection[] = [
     see: [
       { b: 'Metagame charts', t: ' — the share of games played by each archetype, plus a colour-pair breakdown.' },
       { b: 'Archetypes Breakdown', t: ' — every 2 & 3-colour pair with its win rate, meta share % and a sparkline of its recent trend. Win rates are tinted green/red vs the format average.' },
-      { b: 'Format Blueprint', t: ' — the format’s DNA: the Prince-O-Meter (how much bombs/rares decide games), breakdowns By Rarity, By Colour, By CMC (Format Tempo), Removal Suite, Set Mechanics & Mana Fixing Atlas, and Archetype & Colour Balance scores out of 10.' },
+      { b: 'Format Blueprint', t: ' — the format’s DNA: the Prince-O-Meter (how much bombs/rares decide games), breakdowns By Rarity, By Colour, By CMC (Format Tempo), Removal Suite, and Archetype & Colour Balance scores out of 10.' },
     ],
     doItems: [
       { b: 'Switch deck type', t: ' between Two colours, + splash, Three colours or more.' },
       { b: 'Open Archetype Analysis', t: ' — click any archetype for its dashboard: win rate, meta share and 14-day trend, plus its best Commons & Uncommons, Hidden Gems (strong cards that go surprisingly late) and Traps (popular cards that underperform in this pairing).' },
       { b: 'Open Metagame Pulse', t: ' (the Live button) to see what’s rising or falling over the last 3 days → since release.' },
-      { b: 'Dig into the Blueprint', t: ' — switch between By Rarity, By Colour, By CMC (aggro vs late-game tempo), Removal (non-land removal quality & ALSA by colour) and Mechanics (payoffs WR vs C/U enabler depth + Mana Fixing Atlas), or compare balance across sets.' },
+      { b: 'Dig into the Blueprint', t: ' — switch between By Rarity, By Colour, By CMC (aggro vs late-game tempo) and Removal (non-land removal quality & ALSA by colour), or compare balance across sets.' },
     ],
     proTip: 'The little sparkline next to each archetype is its win-rate trend — a line tilting up means the deck is gaining steam this week.',
     cta: { tab: 'decks', label: 'Open Metagame Breakdown' },
@@ -89,11 +89,11 @@ const SECTIONS: GuideSection[] = [
     see: [
       { b: 'Between formats', t: ' — how archetypes (win rate or meta share) and cards perform in one format vs another, e.g. Arena Direct Sealed vs Premier Draft.' },
       { b: 'Between skill levels', t: ' — how much better a card performs (and how much earlier it gets drafted) for Top players vs Global or Bottom players, beyond the usual skill gap.' },
-      { b: 'Table & Skill Quadrant', t: ' — scan the dumbbell table with raw WR, Shift and games, or switch to Skill Quadrant (Draft formats) to map every card across ALSA draft discipline (X) vs baseline-adjusted WR lift (Y) in 4 strategic quadrants.' },
+      { b: 'Table & Skill Quadrant', t: ' — scan the dumbbell table with raw WR, Shift and games, or switch to Skill Quadrant (Draft formats) to map every card by pick order (ALSA) vs adjusted win rate in 4 quadrants.' },
     ],
     doItems: [
       { b: 'Use Quick Presets', t: ' (Bo1 vs Bo3, Arena Direct vs Premier, Top vs Global) or pick any two sides and swap them with ⇄.' },
-      { b: 'Explore the Skill Quadrant', t: ' — filter by quadrant (Secrets, Earlier Picks, Overdrafted Traps, Wheel Build-Arounds) to separate draft discipline from gameplay skill ceiling.' },
+      { b: 'Explore the Skill Quadrant', t: ' — filter by quadrant to see which cards each skill group picks earlier, and which perform better for each group.' },
       { b: 'Sort & filter', t: ' by colour, rarity, or any column, and keep small samples hidden on both format and skill comparisons.' },
       { b: 'Click a row or dot', t: ' to open the card or archetype details.' },
     ],

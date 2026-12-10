@@ -17,12 +17,6 @@ export interface SetCardMeta {
   cmc: number | null
   cardType: string
   isRemoval: boolean
-  isManaProducer: boolean
-  producedColours: string
-  dependencyTags: string[]
-  dependencyMinSupport: number | null
-  supportTags: string[]
-  tokenSupportTags: string[]
 }
 
 export interface SetCardCatalog {
@@ -37,7 +31,7 @@ export function useCardImages(activeSet: string) {
     queryFn: async (): Promise<SetCardCatalog> => {
       const { data, error } = await supabase
         .from('card_list')
-        .select('card_name, image_url, card_cmc, card_type, is_removal, is_mana_producer, produced_colours, dependency_tags, dependency_min_support, support_tags, token_support_tags')
+        .select('card_name, image_url, card_cmc, card_type, is_removal')
         .eq('set_code', activeSet)
 
       if (error) throw error
@@ -68,20 +62,6 @@ export function useCardImages(activeSet: string) {
           cmc,
           cardType: String(row.card_type ?? ''),
           isRemoval: Boolean(row.is_removal),
-          isManaProducer: Boolean(row.is_mana_producer),
-          producedColours: String(row.produced_colours ?? ''),
-          dependencyTags: Array.isArray(row.dependency_tags)
-            ? row.dependency_tags.map((t: unknown) => String(t).toLowerCase().trim()).filter(Boolean)
-            : [],
-          dependencyMinSupport: row.dependency_min_support != null && Number.isFinite(Number(row.dependency_min_support))
-            ? Number(row.dependency_min_support)
-            : null,
-          supportTags: Array.isArray(row.support_tags)
-            ? row.support_tags.map((t: unknown) => String(t).toLowerCase().trim()).filter(Boolean)
-            : [],
-          tokenSupportTags: Array.isArray(row.token_support_tags)
-            ? row.token_support_tags.map((t: unknown) => String(t).toLowerCase().trim()).filter(Boolean)
-            : [],
         }
         metaByName[fullName] = meta
         if (frontName && !metaByName[frontName]) metaByName[frontName] = meta
