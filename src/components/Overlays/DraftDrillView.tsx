@@ -211,7 +211,7 @@ export const DraftDrillView: React.FC<DraftDrillViewProps> = ({
           onClick={onBackToLobby}
           className="mt-1 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition-colors"
         >
-          Back to Draft Practice
+          Back to Draft Stats &amp; Practice
         </button>
       </div>
     )
@@ -411,7 +411,7 @@ export const DraftDrillView: React.FC<DraftDrillViewProps> = ({
               onClick={onBackToLobby}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-300 transition-colors"
             >
-              <RotateCcw size={13} /> Back to Draft Practice Lobby
+              <RotateCcw size={13} /> Back to Sprint Lobby
             </button>
           </div>
         </div>

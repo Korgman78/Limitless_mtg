@@ -42,7 +42,7 @@ const NAV_ITEMS: Array<Extract<PaletteItem, { kind: 'nav' }>> = [
   { kind: 'nav', id: 'nav-compare', tab: 'compare', label: 'Compare', hint: 'Format & skill-level shifts', Icon: Repeat },
   { kind: 'nav', id: 'nav-trophies', tab: 'trophies', label: 'Trophy Decks', hint: '7-win archetype skeletons', Icon: Trophy },
   { kind: 'nav', id: 'nav-lab', tab: 'lab', label: 'Deck & Sealed Lab', hint: 'Sealed optimizer & deck audit', Icon: FlaskConical },
-  { kind: 'nav', id: 'nav-practice', tab: 'practice', label: 'Draft Practice', hint: 'Replay Mythic trophy pods', Icon: Swords },
+  { kind: 'nav', id: 'nav-practice', tab: 'practice', label: 'Draft Stats & Practice', hint: '17Lands format blueprints, key pick drills & mythic pods', Icon: Swords },
   { kind: 'nav', id: 'nav-press', tab: 'press', label: 'Press Review', hint: 'Articles, videos & card links', Icon: Newspaper },
   { kind: 'nav', id: 'nav-guide', tab: '__guide', label: 'User Guide & Glossary', hint: 'How metrics & tools work', Icon: BookOpen },
 ];

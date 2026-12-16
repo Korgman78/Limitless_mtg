@@ -1,0 +1,677 @@
+{
+  "generated_at": "2026-12-16T13:41:26.476322+00:00",
+  "sets": [
+    "FRA",
+    "HOB",
+    "MSH",
+    "TRK"
+  ],
+  "cv_summary": {
+    "loso_avg_top1": 50.29,
+    "loso_avg_top3": 83.47,
+    "gbdt_ceiling_holdout": "TRK",
+    "gbdt_ceiling_top1": 50.68
+  },
+  "loso": {
+    "FRA": {
+      "overall": {
+        "n": 70199,
+        "top1": 48.62,
+        "top3": 82.58,
+        "mrr": 0.6708,
+        "logloss": 1.3861
+      },
+      "openers_p1p1_4": {
+        "n": 7200,
+        "top1": 33.04,
+        "top3": 65.08,
+        "mrr": 0.5291,
+        "logloss": 1.9545
+      },
+      "signals_p1p5_8": {
+        "n": 7200,
+        "top1": 41.43,
+        "top3": 76.15,
+        "mrr": 0.6141,
+        "logloss": 1.5871
+      },
+      "pivot_pods_p1p5_10": {
+        "n": 7530,
+        "top1": 42.1,
+        "top3": 77.73,
+        "mrr": 0.6228,
+        "logloss": 1.5275
+      },
+      "pack2_3": {
+        "n": 46800,
+        "top1": 50.32,
+        "top3": 84.16,
+        "mrr": 0.6849,
+        "logloss": 1.3438
+      }
+    },
+    "HOB": {
+      "overall": {
+        "n": 70200,
+        "top1": 54.01,
+        "top3": 86.66,
+        "mrr": 0.7123,
+        "logloss": 1.2713
+      },
+      "openers_p1p1_4": {
+        "n": 7200,
+        "top1": 42.5,
+        "top3": 70.85,
+        "mrr": 0.5981,
+        "logloss": 1.8375
+      },
+      "signals_p1p5_8": {
+        "n": 7200,
+        "top1": 46.71,
+        "top3": 80.69,
+        "mrr": 0.6552,
+        "logloss": 1.5189
+      },
+      "pivot_pods_p1p5_10": {
+        "n": 5802,
+        "top1": 46.12,
+        "top3": 81.42,
+        "mrr": 0.6531,
+        "logloss": 1.4701
+      },
+      "pack2_3": {
+        "n": 46800,
+        "top1": 55.35,
+        "top3": 88.35,
+        "mrr": 0.7252,
+        "logloss": 1.2157
+      }
+    },
+    "MSH": {
+      "overall": {
+        "n": 70200,
+        "top1": 49.05,
+        "top3": 82.34,
+        "mrr": 0.6718,
+        "logloss": 1.3837
+      },
+      "openers_p1p1_4": {
+        "n": 7200,
+        "top1": 39.22,
+        "top3": 66.6,
+        "mrr": 0.5657,
+        "logloss": 1.9243
+      },
+      "signals_p1p5_8": {
+        "n": 7200,
+        "top1": 41.6,
+        "top3": 74.94,
+        "mrr": 0.6095,
+        "logloss": 1.6249
+      },
+      "pivot_pods_p1p5_10": {
+        "n": 6510,
+        "top1": 41.35,
+        "top3": 76.44,
+        "mrr": 0.6132,
+        "logloss": 1.5803
+      },
+      "pack2_3": {
+        "n": 46800,
+        "top1": 50.09,
+        "top3": 83.82,
+        "mrr": 0.6825,
+        "logloss": 1.3363
+      }
+    },
+    "TRK": {
+      "overall": {
+        "n": 70200,
+        "top1": 49.49,
+        "top3": 82.31,
+        "mrr": 0.6743,
+        "logloss": 1.3858
+      },
+      "openers_p1p1_4": {
+        "n": 7200,
+        "top1": 40.06,
+        "top3": 68.46,
+        "mrr": 0.5765,
+        "logloss": 1.9066
+      },
+      "signals_p1p5_8": {
+        "n": 7200,
+        "top1": 41.1,
+        "top3": 74.38,
+        "mrr": 0.605,
+        "logloss": 1.6287
+      },
+      "pivot_pods_p1p5_10": {
+        "n": 6438,
+        "top1": 40.35,
+        "top3": 75.82,
+        "mrr": 0.6054,
+        "logloss": 1.5747
+      },
+      "pack2_3": {
+        "n": 46800,
+        "top1": 50.43,
+        "top3": 83.45,
+        "mrr": 0.6834,
+        "logloss": 1.3481
+      }
+    }
+  },
+  "ablation": {
+    "holdout": "TRK",
+    "rows": [
+      {
+        "stage": "0. Raw GIH WR only",
+        "n_features": 1,
+        "overall_top1": 35.13,
+        "overall_top3": 70.71,
+        "overall_logloss": 1.7423,
+        "signals_top1": 31.43,
+        "pivot_top1": 33.6,
+        "pack2_3_top1": 33.48
+      },
+      {
+        "stage": "1. + Seat WR & Soft-Lock",
+        "n_features": 4,
+        "overall_top1": 47.72,
+        "overall_top3": 80.54,
+        "overall_logloss": 1.4479,
+        "signals_top1": 38.19,
+        "pivot_top1": 37.84,
+        "pack2_3_top1": 48.94
+      },
+      {
+        "stage": "2. + Gold, Land & Fixing",
+        "n_features": 7,
+        "overall_top1": 48.58,
+        "overall_top3": 81.61,
+        "overall_logloss": 1.4095,
+        "signals_top1": 39.17,
+        "pivot_top1": 38.4,
+        "pack2_3_top1": 49.69
+      },
+      {
+        "stage": "3. + Pool Synergy (lift)",
+        "n_features": 8,
+        "overall_top1": 48.79,
+        "overall_top3": 81.92,
+        "overall_logloss": 1.4003,
+        "signals_top1": 39.62,
+        "pivot_top1": 38.83,
+        "pack2_3_top1": 49.84
+      },
+      {
+        "stage": "4. + Curve, Creature & Removal",
+        "n_features": 11,
+        "overall_top1": 49.37,
+        "overall_top3": 82.23,
+        "overall_logloss": 1.3872,
+        "signals_top1": 40.33,
+        "pivot_top1": 39.55,
+        "pack2_3_top1": 50.43
+      },
+      {
+        "stage": "5. Full Model (+ Late Signal)",
+        "n_features": 12,
+        "overall_top1": 49.49,
+        "overall_top3": 82.31,
+        "overall_logloss": 1.3858,
+        "signals_top1": 41.1,
+        "pivot_top1": 40.35,
+        "pack2_3_top1": 50.43
+      }
+    ],
+    "gbdt_ceiling": {
+      "n": 70200,
+      "top1": 50.68,
+      "top3": 83.67
+    }
+  },
+  "style_evals": [
+    {
+      "set_code": "FRA",
+      "n_drafts": 2200,
+      "model_style_outcomes": {
+        "hard": {
+          "n": 568,
+          "share_pct": 25.8,
+          "raw_wr": 55.19,
+          "trophy_rate": 13.4,
+          "adj_wr_vs_balanced": -0.34,
+          "se": 1.28
+        },
+        "balanced": {
+          "n": 506,
+          "share_pct": 23.0,
+          "raw_wr": 56.1,
+          "trophy_rate": 15.0,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 1126,
+          "share_pct": 51.2,
+          "raw_wr": 54.88,
+          "trophy_rate": 13.1,
+          "adj_wr_vs_balanced": 0.41,
+          "se": 1.12
+        }
+      },
+      "behavioral_style_outcomes": {
+        "hard": {
+          "n": 449,
+          "share_pct": 20.4,
+          "raw_wr": 55.04,
+          "trophy_rate": 13.4,
+          "adj_wr_vs_balanced": -0.65,
+          "se": 1.18
+        },
+        "balanced": {
+          "n": 1025,
+          "share_pct": 46.6,
+          "raw_wr": 55.55,
+          "trophy_rate": 14.0,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 726,
+          "share_pct": 33.0,
+          "raw_wr": 54.92,
+          "trophy_rate": 13.4,
+          "adj_wr_vs_balanced": 0.27,
+          "se": 1.01
+        }
+      },
+      "top_signature": {
+        "n": 537,
+        "match_wr": 65.0,
+        "p1p1_play_rate": 79.0,
+        "p1p1_rm_rate": 82.1,
+        "p1p1_cu_rate": 75.3,
+        "avg_cols_p4": 2.51,
+        "avg_cols_p6": 2.88,
+        "pivot_rate": 12.8,
+        "splash_rate": 61.3,
+        "avg_fixers": 3.63,
+        "avg_twodrops": 8.38,
+        "avg_removals": 6.39,
+        "late_signal_take_rate": 43.7,
+        "hard_share": 26.6,
+        "balanced_share": 22.0,
+        "easy_share": 51.4
+      },
+      "avg_signature": {
+        "n": 1224,
+        "match_wr": 48.2,
+        "p1p1_play_rate": 79.4,
+        "p1p1_rm_rate": 81.7,
+        "p1p1_cu_rate": 76.7,
+        "avg_cols_p4": 2.51,
+        "avg_cols_p6": 2.89,
+        "pivot_rate": 10.6,
+        "splash_rate": 61.2,
+        "avg_fixers": 3.28,
+        "avg_twodrops": 8.25,
+        "avg_removals": 6.09,
+        "late_signal_take_rate": 39.4,
+        "hard_share": 25.6,
+        "balanced_share": 21.3,
+        "easy_share": 53.1
+      },
+      "all_signature": {
+        "n": 2200,
+        "match_wr": 55.2,
+        "p1p1_play_rate": 79.7,
+        "p1p1_rm_rate": 82.1,
+        "p1p1_cu_rate": 76.8,
+        "avg_cols_p4": 2.52,
+        "avg_cols_p6": 2.9,
+        "pivot_rate": 11.0,
+        "splash_rate": 61.5,
+        "avg_fixers": 3.44,
+        "avg_twodrops": 8.27,
+        "avg_removals": 6.2,
+        "late_signal_take_rate": 41.1,
+        "hard_share": 25.8,
+        "balanced_share": 23.0,
+        "easy_share": 51.2
+      }
+    },
+    {
+      "set_code": "HOB",
+      "n_drafts": 2200,
+      "model_style_outcomes": {
+        "hard": {
+          "n": 378,
+          "share_pct": 17.2,
+          "raw_wr": 57.62,
+          "trophy_rate": 14.8,
+          "adj_wr_vs_balanced": 1.28,
+          "se": 1.57
+        },
+        "balanced": {
+          "n": 351,
+          "share_pct": 16.0,
+          "raw_wr": 56.95,
+          "trophy_rate": 14.0,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 1471,
+          "share_pct": 66.9,
+          "raw_wr": 55.5,
+          "trophy_rate": 12.1,
+          "adj_wr_vs_balanced": 0.24,
+          "se": 1.26
+        }
+      },
+      "behavioral_style_outcomes": {
+        "hard": {
+          "n": 252,
+          "share_pct": 11.5,
+          "raw_wr": 56.53,
+          "trophy_rate": 12.7,
+          "adj_wr_vs_balanced": -0.12,
+          "se": 1.53
+        },
+        "balanced": {
+          "n": 802,
+          "share_pct": 36.5,
+          "raw_wr": 56.67,
+          "trophy_rate": 13.2,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 1146,
+          "share_pct": 52.1,
+          "raw_wr": 55.61,
+          "trophy_rate": 12.7,
+          "adj_wr_vs_balanced": -0.31,
+          "se": 0.97
+        }
+      },
+      "top_signature": {
+        "n": 627,
+        "match_wr": 66.3,
+        "p1p1_play_rate": 79.6,
+        "p1p1_rm_rate": 81.1,
+        "p1p1_cu_rate": 77.4,
+        "avg_cols_p4": 2.37,
+        "avg_cols_p6": 2.64,
+        "pivot_rate": 10.5,
+        "splash_rate": 31.9,
+        "avg_fixers": 2.93,
+        "avg_twodrops": 9.3,
+        "avg_removals": 3.99,
+        "late_signal_take_rate": 39.4,
+        "hard_share": 19.5,
+        "balanced_share": 18.0,
+        "easy_share": 62.5
+      },
+      "avg_signature": {
+        "n": 1159,
+        "match_wr": 48.4,
+        "p1p1_play_rate": 80.9,
+        "p1p1_rm_rate": 82.3,
+        "p1p1_cu_rate": 78.6,
+        "avg_cols_p4": 2.28,
+        "avg_cols_p6": 2.56,
+        "pivot_rate": 8.1,
+        "splash_rate": 31.7,
+        "avg_fixers": 3.07,
+        "avg_twodrops": 9.33,
+        "avg_removals": 3.96,
+        "late_signal_take_rate": 34.3,
+        "hard_share": 16.7,
+        "balanced_share": 15.1,
+        "easy_share": 68.2
+      },
+      "all_signature": {
+        "n": 2200,
+        "match_wr": 56.1,
+        "p1p1_play_rate": 80.7,
+        "p1p1_rm_rate": 82.2,
+        "p1p1_cu_rate": 78.3,
+        "avg_cols_p4": 2.31,
+        "avg_cols_p6": 2.58,
+        "pivot_rate": 8.7,
+        "splash_rate": 32.1,
+        "avg_fixers": 3.04,
+        "avg_twodrops": 9.33,
+        "avg_removals": 3.93,
+        "late_signal_take_rate": 36.1,
+        "hard_share": 17.2,
+        "balanced_share": 16.0,
+        "easy_share": 66.9
+      }
+    },
+    {
+      "set_code": "MSH",
+      "n_drafts": 2200,
+      "model_style_outcomes": {
+        "hard": {
+          "n": 711,
+          "share_pct": 32.3,
+          "raw_wr": 56.78,
+          "trophy_rate": 12.7,
+          "adj_wr_vs_balanced": -3.06,
+          "se": 1.38
+        },
+        "balanced": {
+          "n": 397,
+          "share_pct": 18.0,
+          "raw_wr": 58.63,
+          "trophy_rate": 13.9,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 1092,
+          "share_pct": 49.6,
+          "raw_wr": 56.12,
+          "trophy_rate": 13.0,
+          "adj_wr_vs_balanced": -3.58,
+          "se": 1.29
+        }
+      },
+      "behavioral_style_outcomes": {
+        "hard": {
+          "n": 358,
+          "share_pct": 16.3,
+          "raw_wr": 56.07,
+          "trophy_rate": 11.2,
+          "adj_wr_vs_balanced": -1.27,
+          "se": 1.37
+        },
+        "balanced": {
+          "n": 940,
+          "share_pct": 42.7,
+          "raw_wr": 57.59,
+          "trophy_rate": 13.9,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 902,
+          "share_pct": 41.0,
+          "raw_wr": 56.28,
+          "trophy_rate": 12.9,
+          "adj_wr_vs_balanced": -0.54,
+          "se": 1.03
+        }
+      },
+      "top_signature": {
+        "n": 653,
+        "match_wr": 65.9,
+        "p1p1_play_rate": 83.5,
+        "p1p1_rm_rate": 84.2,
+        "p1p1_cu_rate": 82.0,
+        "avg_cols_p4": 2.45,
+        "avg_cols_p6": 2.8,
+        "pivot_rate": 8.1,
+        "splash_rate": 42.3,
+        "avg_fixers": 3.55,
+        "avg_twodrops": 8.74,
+        "avg_removals": 5.37,
+        "late_signal_take_rate": 45.0,
+        "hard_share": 34.2,
+        "balanced_share": 17.0,
+        "easy_share": 48.9
+      },
+      "avg_signature": {
+        "n": 1107,
+        "match_wr": 49.5,
+        "p1p1_play_rate": 84.0,
+        "p1p1_rm_rate": 85.1,
+        "p1p1_cu_rate": 81.5,
+        "avg_cols_p4": 2.43,
+        "avg_cols_p6": 2.7,
+        "pivot_rate": 8.0,
+        "splash_rate": 42.4,
+        "avg_fixers": 3.49,
+        "avg_twodrops": 8.85,
+        "avg_removals": 4.96,
+        "late_signal_take_rate": 38.4,
+        "hard_share": 30.5,
+        "balanced_share": 18.4,
+        "easy_share": 51.0
+      },
+      "all_signature": {
+        "n": 2200,
+        "match_wr": 56.8,
+        "p1p1_play_rate": 83.9,
+        "p1p1_rm_rate": 84.8,
+        "p1p1_cu_rate": 82.1,
+        "avg_cols_p4": 2.44,
+        "avg_cols_p6": 2.74,
+        "pivot_rate": 8.2,
+        "splash_rate": 42.3,
+        "avg_fixers": 3.57,
+        "avg_twodrops": 8.77,
+        "avg_removals": 5.15,
+        "late_signal_take_rate": 41.7,
+        "hard_share": 32.3,
+        "balanced_share": 18.0,
+        "easy_share": 49.6
+      }
+    },
+    {
+      "set_code": "TRK",
+      "n_drafts": 2200,
+      "model_style_outcomes": {
+        "hard": {
+          "n": 850,
+          "share_pct": 38.6,
+          "raw_wr": 56.14,
+          "trophy_rate": 14.1,
+          "adj_wr_vs_balanced": -3.03,
+          "se": 1.32
+        },
+        "balanced": {
+          "n": 425,
+          "share_pct": 19.3,
+          "raw_wr": 57.24,
+          "trophy_rate": 12.2,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 925,
+          "share_pct": 42.0,
+          "raw_wr": 55.36,
+          "trophy_rate": 13.2,
+          "adj_wr_vs_balanced": -2.68,
+          "se": 1.3
+        }
+      },
+      "behavioral_style_outcomes": {
+        "hard": {
+          "n": 341,
+          "share_pct": 15.5,
+          "raw_wr": 54.88,
+          "trophy_rate": 10.6,
+          "adj_wr_vs_balanced": -1.67,
+          "se": 1.4
+        },
+        "balanced": {
+          "n": 939,
+          "share_pct": 42.7,
+          "raw_wr": 56.08,
+          "trophy_rate": 13.8,
+          "adj_wr_vs_balanced": 0.0,
+          "se": 0.0
+        },
+        "easy": {
+          "n": 920,
+          "share_pct": 41.8,
+          "raw_wr": 56.39,
+          "trophy_rate": 13.9,
+          "adj_wr_vs_balanced": 1.03,
+          "se": 1.03
+        }
+      },
+      "top_signature": {
+        "n": 777,
+        "match_wr": 64.3,
+        "p1p1_play_rate": 84.7,
+        "p1p1_rm_rate": 84.0,
+        "p1p1_cu_rate": 85.4,
+        "avg_cols_p4": 2.42,
+        "avg_cols_p6": 2.75,
+        "pivot_rate": 10.0,
+        "splash_rate": 48.0,
+        "avg_fixers": 5.16,
+        "avg_twodrops": 9.7,
+        "avg_removals": 4.75,
+        "late_signal_take_rate": 46.3,
+        "hard_share": 41.4,
+        "balanced_share": 18.3,
+        "easy_share": 40.3
+      },
+      "avg_signature": {
+        "n": 1030,
+        "match_wr": 48.0,
+        "p1p1_play_rate": 84.6,
+        "p1p1_rm_rate": 84.1,
+        "p1p1_cu_rate": 85.1,
+        "avg_cols_p4": 2.38,
+        "avg_cols_p6": 2.7,
+        "pivot_rate": 8.5,
+        "splash_rate": 45.2,
+        "avg_fixers": 4.84,
+        "avg_twodrops": 9.53,
+        "avg_removals": 4.69,
+        "late_signal_take_rate": 37.1,
+        "hard_share": 35.7,
+        "balanced_share": 19.1,
+        "easy_share": 45.1
+      },
+      "all_signature": {
+        "n": 2200,
+        "match_wr": 56.0,
+        "p1p1_play_rate": 84.4,
+        "p1p1_rm_rate": 84.2,
+        "p1p1_cu_rate": 84.6,
+        "avg_cols_p4": 2.4,
+        "avg_cols_p6": 2.73,
+        "pivot_rate": 9.2,
+        "splash_rate": 47.0,
+        "avg_fixers": 5.0,
+        "avg_twodrops": 9.56,
+        "avg_removals": 4.68,
+        "late_signal_take_rate": 41.5,
+        "hard_share": 38.6,
+        "balanced_share": 19.3,
+        "easy_share": 42.0
+      }
+    }
+  ]
+}

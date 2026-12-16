@@ -13,22 +13,27 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
 
   const first = safeData[0];
   const last = safeData[safeData.length - 1];
-  const delta = last - first;
+  const rawDelta = last - first;
+  // Arrondi à 3 décimales pour éviter les faux neutres IEEE-754 (ex. 48.8 - 48.7 = 0.09999999999999432)
+  const delta = Math.round(rawDelta * 1000) / 1000;
   const days = Math.max(1, safeData.length - 1);
 
   const isAlsa = mode === 'alsa';
-  // Seuil de significativité : en ALSA cumulatif (3d/1w), 0.02 pick est déjà un vrai mouvement
-  const isRising = isAlsa ? delta <= -0.015 : delta > 0.1;
-  const isFalling = isAlsa ? delta >= 0.015 : delta < -0.1;
+  // Seuil de significativité pour la couleur : en ALSA cumulatif (3d/1w), 0.015 pick ; en WR, 0.1 pt
+  const isRising = isAlsa ? delta <= -0.015 : delta >= 0.1;
+  const isFalling = isAlsa ? delta >= 0.015 : delta <= -0.1;
   const isFlat = !isRising && !isFalling;
 
   const min = Math.min(...safeData);
   const max = Math.max(...safeData);
-  const range = max - min || 1;
+  const spread = max - min;
+  const hasVariance = safeData.length > 1 && spread > 0.001;
+  const range = spread || 1;
 
-  // Calculer les points de la ligne (en mode ALSA, un pick plus tôt = plus haut = demande en hausse)
+  // Dessine toujours la vraie courbe dès qu'il y a de la variance (même si net delta ≈ 0),
+  // et n'affiche une ligne horizontale centrée que lorsque tous les points sont identiques.
   const pointsData = useMemo(() => {
-    if (isFlat) {
+    if (!hasVariance) {
       return [
         { x: 0, y: height / 2 },
         { x: width, y: height / 2 }
@@ -40,7 +45,7 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
         ? ((d - min) / range) * height
         : height - ((d - min) / range) * height,
     }));
-  }, [safeData, width, height, min, range, isFlat, isAlsa]);
+  }, [safeData, width, height, min, range, hasVariance, isAlsa]);
 
   const points = pointsData.map(p => `${p.x},${p.y}`).join(' ');
 

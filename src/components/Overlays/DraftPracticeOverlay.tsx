@@ -28,6 +28,7 @@ import { suggestBasicLands, BASIC_LAND_OF, MANA_COLORS, type ManaCardMeta } from
 import { buildChallengeUrl, buildResultUrl, type ChallengeEntrant, type DraftChallenge } from '../../utils/draftChallenge';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { DraftDrillView } from './DraftDrillView';
+import { DraftFormatsBlueprintPopup } from './DraftFormatsBlueprintPopup';
 import type { DrillMode } from '../../utils/draftDrills';
 
 interface DraftPracticeOverlayProps {
@@ -240,6 +241,7 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
   const [phase, setPhase] = useState<Phase>('intro');
   const [introTab, setIntroTab] = useState<IntroTab>('full');
   const [drillMode, setDrillMode] = useState<DrillMode>('p1p1');
+  const [showBlueprints, setShowBlueprints] = useState(false);
   // Un défi impose son mode : sinon le % d'accord avec le joueur mythic ne serait
   // pas comparable entre les deux amis.
   const [mode, setMode] = useState<Mode>(challenge?.mode ?? result?.mode ?? 'coached');
@@ -560,16 +562,25 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
         <div className="flex items-center gap-3 min-w-0">
           <Swords className="text-emerald-400 shrink-0" size={22} />
           <div className="min-w-0">
-            <h2 className="text-sm md:text-lg font-black text-white tracking-tight">DRAFT PRACTICE</h2>
+            <h2 className="text-xs sm:text-sm md:text-lg font-black text-white tracking-tight truncate">DRAFT STATS &amp; PRACTICE</h2>
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest truncate">{activeSet || '…'} · {formatLabel}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {phase === 'drafting' && (
             <span className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-black uppercase tracking-widest text-slate-400">
               {mode === 'coached' ? <Eye size={12} /> : <EyeOff size={12} />}{mode}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => { haptics.light(); setShowBlueprints(true); }}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/15 via-cyan-500/10 to-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:text-white hover:border-emerald-400/60 hover:from-emerald-500/25 hover:to-emerald-500/20 text-[11px] sm:text-xs font-bold transition-all shadow-[0_0_16px_rgba(16,185,129,0.1)] shrink-0"
+          >
+            <Compass size={14} className="text-emerald-400 shrink-0" />
+            <span className="sm:hidden">Blueprints</span>
+            <span className="hidden sm:inline">Draft Formats Blueprints</span>
+          </button>
           {inline ? (
             ((phase !== 'intro' && phase !== 'drill') || activeChallenge || shared) && (
               <button
@@ -585,7 +596,7 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
             <button
               type="button"
               onClick={handleCloseAction}
-              aria-label="Close Draft Practice"
+              aria-label="Close Draft Stats and Practice"
               className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 transition-colors"
             >
               <X size={18} />
@@ -956,6 +967,15 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
           ) : null}
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {showBlueprints && (
+          <DraftFormatsBlueprintPopup
+            activeSet={activeSet}
+            onClose={() => setShowBlueprints(false)}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };

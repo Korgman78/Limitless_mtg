@@ -45,13 +45,19 @@ export const Tooltip: React.FC<TooltipProps> = ({
         setIsVisible(false);
       }
     };
+    const onScroll = () => {
+      setPinned(false);
+      setIsVisible(false);
+    };
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('touchstart', onOutside);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('touchstart', onOutside);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [pinned]);
 
@@ -91,19 +97,24 @@ export const Tooltip: React.FC<TooltipProps> = ({
     }
   }, [enabled, isVisible, positionProp]);
 
-  // Recadrage après mesure : le clamp ci-dessus suppose une largeur de 140px,
-  // ce qui laisse déborder les bulles plus larges (textes explicatifs) sur les
-  // écrans étroits. On corrige avec la largeur réelle une fois rendue.
+  // Recadrage après mesure : corrige débordements gauche/droite ET bascule
+  // automatiquement top -> bottom si la bulle déborde en haut de l'écran.
   useEffect(() => {
     if (!isVisible || placement === 'left' || !bubbleRef.current) return;
     const rect = bubbleRef.current.getBoundingClientRect();
     const margin = 8;
+    if (placement === 'top' && rect.top < margin && triggerRef.current) {
+      const tRect = triggerRef.current.getBoundingClientRect();
+      setPlacement('bottom');
+      setCoords((c) => ({ ...c, y: tRect.bottom + 10 }));
+      return;
+    }
     const overflowRight = rect.right - (window.innerWidth - margin);
     const overflowLeft = margin - rect.left;
     // Seuil > 0.5px : évite une boucle de recadrage sur des arrondis subpixel.
     if (overflowRight > 0.5) setCoords((c) => ({ ...c, x: c.x - overflowRight }));
     else if (overflowLeft > 0.5) setCoords((c) => ({ ...c, x: c.x + overflowLeft }));
-  }, [isVisible, placement, coords.x]);
+  }, [isVisible, placement, coords.x, coords.y]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -130,6 +141,8 @@ export const Tooltip: React.FC<TooltipProps> = ({
       left: coords.x,
       top: coords.y,
       transform,
+      width: 'max-content',
+      maxWidth: 'calc(100vw - 16px)',
       zIndex: 9999,
       pointerEvents: 'none',
     };
@@ -216,7 +229,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               transition={{ duration: 0.1 }}
               style={getTooltipStyle()}
             >
-              <div ref={bubbleRef} className="max-w-[min(20rem,calc(100vw-1rem))] bg-slate-950 border border-slate-600/80 rounded-lg px-3 py-2 shadow-2xl shadow-black/80 text-slate-200">
+              <div ref={bubbleRef} role="tooltip" className="max-w-[min(20rem,calc(100vw-1rem))] bg-slate-950 border border-slate-600/80 rounded-lg px-3 py-2 shadow-2xl shadow-black/80 text-slate-200">
                 {content}
               </div>
             </motion.div>

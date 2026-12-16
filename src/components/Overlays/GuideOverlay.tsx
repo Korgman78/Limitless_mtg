@@ -116,7 +116,7 @@ const SECTIONS: GuideSection[] = [
     doItems: [
       { b: 'Toggle the view', t: ' between Full Deck / Core Cards Only and Main / Alternative variants.' },
       { b: 'Open the Trophies Map', t: ' — a cluster map where each dot is a real trophy deck and distance = card similarity; highlight an archetype’s signature cards or search a card to light up every deck playing it.' },
-      { b: 'Test your own deck or sealed pool', t: ' via the Workbench (Deck & Sealed Lab & Draft Practice), and tap the ❓ for the full methodology.' },
+      { b: 'Test your own deck or sealed pool', t: ' via the Workbench (Deck & Sealed Lab & Draft Stats & Practice), and tap the ❓ for the full methodology.' },
     ],
     proTip: '"Core Cards Only" strips the deck down to its non-negotiable picks — prioritise these when you draft the archetype.',
     cta: { tab: 'trophies', label: 'Open Trophy Decks' },
@@ -144,7 +144,7 @@ const SECTIONS: GuideSection[] = [
   },
   {
     id: 'practice',
-    label: 'Draft Practice',
+    label: 'Draft Stats & Practice',
     Icon: Swords,
     accent: 'text-teal-400',
     marker: 'bg-teal-400',
@@ -156,13 +156,14 @@ const SECTIONS: GuideSection[] = [
       { b: 'Deck showdown', t: ' — build your 40-card deck with auto-suggested basics, then score it against the archetype skeleton side by side with the Mythic deck.' },
     ],
     doItems: [
+      { b: 'Draft Formats Blueprints', t: ' — open the multi-format popup built from 17Lands public draft datasets (0-3 → 7-2 across 10 sets) to compare Format Speed, hybrid-clean True Splash %, Pack Depth & Wheels, Pack 1 Lock Curves (Top vs Avg), Top-Player Pair Shifts, Maindeck Curve/Composition, and Top vs Field Draft Edges.' },
       { b: 'Key Pick Sprint (10 spots)', t: ' — a 2-minute high-leverage drill with two curated modes: Tough Openers (close P1P1s with trivial bombs removed) and Read the Signals (P1P5–P1P8 with the seat’s first picks shown, late ALSA signals, and multi-signal coach reveals).' },
       { b: 'Choose Blind or Coached mode', t: ' — in Full Draft, draft without hints or reveal the pro pick and win rates after every pick.' },
       { b: 'Challenge a friend', t: ' — send a Challenge link to let a friend redraft the exact same pod blind before comparing picks and decks.' },
       { b: 'Share your result', t: ' — send a read-only Result link straight to the final comparison screen. Everything travels in the URL, nothing is stored.' },
     ],
-    proTip: 'Draft Practice always uses Premier Draft pods so you can jump in directly from Workbench regardless of the format you were browsing.',
-    cta: { tab: 'practice', label: 'Open Draft Practice' },
+    proTip: 'Draft Stats & Practice always uses Premier Draft data so you can study format blueprints and drill pods directly from Workbench regardless of the format you were browsing.',
+    cta: { tab: 'practice', label: 'Open Draft Stats & Practice' },
   },
   {
     id: 'press',

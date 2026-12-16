@@ -145,7 +145,7 @@ const Sidebar = React.memo<SidebarProps>(({ activeTab, onTabChange, onPrefetch, 
           <p className="px-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Workbench</p>
           <div className="space-y-1.5">
             {navBtn('lab', 'Deck & Sealed Lab', FlaskConical)}
-            {navBtn('practice', 'Draft Practice', Swords)}
+            {navBtn('practice', 'Draft Stats & Practice', Swords)}
           </div>
         </div>
 
@@ -1077,12 +1077,15 @@ export default function MTGLimitedApp(): React.ReactElement {
                   </div>
                 </div>
 
-                    <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
                       {filteredDecks.map((deck, idx) => {
                         const accent = getArchetypeSurface(deck.colors);
                         const metaShare = totalGames > 0 ? (deck.games / totalGames * 100).toFixed(1) : '0.0';
                         const desktopLabel = normalizeArchetypeName(deck.name);
                         const mobileLabel = getMobileArchetypeLabel(deck.name);
+                        const isSplashDeck = deck.colors.includes('Splash');
+                        const baseColorCount = deck.colors.split(' +')[0].replace(/[^WUBRG]/g, '').length;
+                        const stackManaAbove = baseColorCount >= 3 || isSplashDeck;
 
                         return (
                         <motion.button
@@ -1096,13 +1099,13 @@ export default function MTGLimitedApp(): React.ReactElement {
                           <div className="absolute inset-x-6 top-0 h-px opacity-70" style={{ backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.18), rgba(255,255,255,0))' }} />
                           <div className="absolute bottom-3 left-0 top-3 w-[3px] rounded-r-full opacity-80 transition-opacity duration-300 group-hover:opacity-100" style={{ backgroundImage: accent.rail }} />
 
-                          <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:flex md:items-center md:justify-between">
-                            <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
-                              <div className="scale-90 md:scale-100 origin-left shrink-0">
-                                <ManaIcons colors={deck.colors.split(' +')[0]} size="lg" isSplash={deck.colors.includes('Splash')} />
+                          <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 md:gap-x-3">
+                            <div className={`flex min-w-0 ${stackManaAbove ? 'flex-col items-start gap-1.5' : 'items-center gap-2 md:gap-2.5'}`}>
+                              <div className={`${baseColorCount >= 4 ? 'scale-90 md:scale-95' : 'scale-90 md:scale-100'} origin-left shrink-0`}>
+                                <ManaIcons colors={deck.colors.split(' +')[0]} size="lg" isSplash={isSplashDeck} />
                               </div>
-                              <div className="min-w-0 text-left">
-                                <h3 className="hidden md:block font-bold text-sm text-slate-200 transition-colors group-hover:text-white">
+                              <div className="min-w-0 w-full text-left">
+                                <h3 className="hidden md:block font-bold text-sm leading-snug text-slate-200 transition-colors group-hover:text-white break-words">
                                   {desktopLabel}
                                 </h3>
                                 <h3 className="block md:hidden font-bold text-[15px] leading-[1.15] text-slate-100 transition-colors group-hover:text-white break-words">
@@ -1111,7 +1114,7 @@ export default function MTGLimitedApp(): React.ReactElement {
                               </div>
                             </div>
 
-                            <div className="flex min-w-[4.75rem] flex-col items-end justify-center gap-1 md:min-w-[5.5rem] md:gap-0">
+                            <div className="flex shrink-0 flex-col items-end justify-center gap-1 md:gap-0">
                               <div className="flex items-center gap-1.5 md:gap-2">
                                 <div
                                   className="rounded-md md:rounded-lg border border-white/5 px-1 py-0.5 md:px-1.5 md:py-1 backdrop-blur-sm transition-colors group-hover:border-white/10"
@@ -1742,8 +1745,8 @@ export default function MTGLimitedApp(): React.ReactElement {
                     <Swords size={19} strokeWidth={2.2} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold leading-tight">Draft Practice</div>
-                    <div className="text-[11px] text-slate-400 truncate">Replay Mythic trophy pods &amp; challenge friends</div>
+                    <div className="text-sm font-bold leading-tight">Draft Stats &amp; Practice</div>
+                    <div className="text-[11px] text-slate-400 truncate">Format draft blueprints, key pick drills &amp; pods</div>
                   </div>
                   {activeTab === 'practice' ? (
                     <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">Active</span>

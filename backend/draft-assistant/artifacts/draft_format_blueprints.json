@@ -1,0 +1,1492 @@
+[
+  {
+    "set_code": "TRK",
+    "format": "PremierDraft",
+    "set_name": "Star Trek",
+    "release_date": "2026-11-11",
+    "dataset_updated_at": "2026-12-08",
+    "total_drafts": 3594,
+    "top_drafts": 2381,
+    "avg_drafts": 1213,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 55.0,
+      "top": {
+        "n": 2381,
+        "trueSplashRate": 45.3,
+        "wheelPlayables": 5.49,
+        "wheelMdRate": 51.7,
+        "offColorSignalTakeRate": 19.4,
+        "p1p1PlayRate": 83.8,
+        "p1p1RmRate": 85.2,
+        "p1p1CuRate": 82.5,
+        "p2p3BombTakeRate": 22.5,
+        "p2p3BombPlayRate": 19.4,
+        "lockCurveP1P8": [
+          78.8,
+          77.9,
+          80.7,
+          81.2,
+          83.3,
+          84.8,
+          85.0,
+          86.3
+        ],
+        "maindeck": {
+          "cmc12": 9.74,
+          "cmc3": 6.11,
+          "cmc4": 3.15,
+          "cmc5p": 4.21,
+          "creatures": 14.2,
+          "nonCreatures": 9.0,
+          "removals": 4.74,
+          "fixers": 5.04,
+          "hybridOnColor": 0.72
+        }
+      },
+      "avg": {
+        "n": 1213,
+        "trueSplashRate": 46.1,
+        "wheelPlayables": 5.61,
+        "wheelMdRate": 51.2,
+        "offColorSignalTakeRate": 14.5,
+        "p1p1PlayRate": 84.8,
+        "lockCurveP1P8": [
+          79.5,
+          80.0,
+          82.5,
+          84.3,
+          85.1,
+          84.8,
+          85.1,
+          87.3
+        ],
+        "maindeck": {
+          "cmc12": 9.57,
+          "cmc3": 6.17,
+          "cmc4": 3.37,
+          "cmc5p": 4.17,
+          "creatures": 13.91,
+          "nonCreatures": 9.38,
+          "removals": 4.67,
+          "fixers": 4.85,
+          "hybridOnColor": 0.84
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.77,
+        "offColorSignalDelta": 4.9,
+        "p2p3BombTakeDelta": 1.8,
+        "priorityShifts": {
+          "fixers": -0.01,
+          "twoDrops": -0.04,
+          "removals": -0.04,
+          "rares": 0.08
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "RG",
+          "topShare": 19.91,
+          "avgShare": 12.2,
+          "delta": 7.7
+        },
+        {
+          "pair": "BG",
+          "topShare": 12.56,
+          "avgShare": 8.99,
+          "delta": 3.6
+        },
+        {
+          "pair": "UG",
+          "topShare": 14.66,
+          "avgShare": 12.61,
+          "delta": 2.1
+        },
+        {
+          "pair": "WR",
+          "topShare": 7.98,
+          "avgShare": 6.76,
+          "delta": 1.2
+        },
+        {
+          "pair": "BR",
+          "topShare": 12.31,
+          "avgShare": 11.54,
+          "delta": 0.8
+        },
+        {
+          "pair": "UR",
+          "topShare": 8.78,
+          "avgShare": 9.98,
+          "delta": -1.2
+        },
+        {
+          "pair": "WG",
+          "topShare": 4.45,
+          "avgShare": 6.6,
+          "delta": -2.1
+        },
+        {
+          "pair": "WU",
+          "topShare": 5.21,
+          "avgShare": 8.82,
+          "delta": -3.6
+        },
+        {
+          "pair": "UB",
+          "topShare": 6.59,
+          "avgShare": 10.31,
+          "delta": -3.7
+        },
+        {
+          "pair": "WB",
+          "topShare": 7.56,
+          "avgShare": 12.2,
+          "delta": -4.6
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "FRA",
+    "format": "PremierDraft",
+    "set_name": "Reality Fracture",
+    "release_date": "2026-09-30",
+    "dataset_updated_at": "2026-10-17",
+    "total_drafts": 3806,
+    "top_drafts": 2422,
+    "avg_drafts": 1384,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 54.4,
+      "top": {
+        "n": 2422,
+        "trueSplashRate": 73.7,
+        "wheelPlayables": 5.5,
+        "wheelMdRate": 48.5,
+        "offColorSignalTakeRate": 22.0,
+        "p1p1PlayRate": 82.4,
+        "p1p1RmRate": 84.0,
+        "p1p1CuRate": 80.6,
+        "p2p3BombTakeRate": 20.3,
+        "p2p3BombPlayRate": 17.2,
+        "lockCurveP1P8": [
+          74.7,
+          72.3,
+          76.9,
+          75.5,
+          77.7,
+          79.1,
+          78.1,
+          80.1
+        ],
+        "maindeck": {
+          "cmc12": 10.68,
+          "cmc3": 5.58,
+          "cmc4": 3.26,
+          "cmc5p": 3.66,
+          "creatures": 11.26,
+          "nonCreatures": 11.91,
+          "removals": 6.4,
+          "fixers": 3.85,
+          "hybridOnColor": 0.7
+        }
+      },
+      "avg": {
+        "n": 1384,
+        "trueSplashRate": 70.1,
+        "wheelPlayables": 5.73,
+        "wheelMdRate": 49.4,
+        "offColorSignalTakeRate": 16.9,
+        "p1p1PlayRate": 80.1,
+        "lockCurveP1P8": [
+          76.0,
+          75.2,
+          78.6,
+          78.2,
+          78.5,
+          79.9,
+          80.1,
+          80.7
+        ],
+        "maindeck": {
+          "cmc12": 10.71,
+          "cmc3": 5.87,
+          "cmc4": 3.09,
+          "cmc5p": 3.57,
+          "creatures": 11.57,
+          "nonCreatures": 11.66,
+          "removals": 6.1,
+          "fixers": 3.26,
+          "hybridOnColor": 0.68
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.67,
+        "offColorSignalDelta": 5.1,
+        "p2p3BombTakeDelta": 2.7,
+        "priorityShifts": {
+          "fixers": 0.01,
+          "twoDrops": 0.01,
+          "removals": -0.11,
+          "rares": 0.02
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "UB",
+          "topShare": 14.08,
+          "avgShare": 10.48,
+          "delta": 3.6
+        },
+        {
+          "pair": "BG",
+          "topShare": 9.74,
+          "avgShare": 6.86,
+          "delta": 2.9
+        },
+        {
+          "pair": "UG",
+          "topShare": 7.06,
+          "avgShare": 5.64,
+          "delta": 1.4
+        },
+        {
+          "pair": "WU",
+          "topShare": 13.05,
+          "avgShare": 12.28,
+          "delta": 0.8
+        },
+        {
+          "pair": "RG",
+          "topShare": 15.19,
+          "avgShare": 14.38,
+          "delta": 0.8
+        },
+        {
+          "pair": "WB",
+          "topShare": 6.19,
+          "avgShare": 6.36,
+          "delta": -0.2
+        },
+        {
+          "pair": "UR",
+          "topShare": 10.94,
+          "avgShare": 11.56,
+          "delta": -0.6
+        },
+        {
+          "pair": "WR",
+          "topShare": 5.9,
+          "avgShare": 7.8,
+          "delta": -1.9
+        },
+        {
+          "pair": "BR",
+          "topShare": 7.76,
+          "avgShare": 10.19,
+          "delta": -2.4
+        },
+        {
+          "pair": "WG",
+          "topShare": 10.07,
+          "avgShare": 14.45,
+          "delta": -4.4
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "HOB",
+    "format": "PremierDraft",
+    "set_name": "The Hobbit",
+    "release_date": "2026-08-11",
+    "dataset_updated_at": "2026-08-30",
+    "total_drafts": 3752,
+    "top_drafts": 2436,
+    "avg_drafts": 1316,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 55.6,
+      "top": {
+        "n": 2436,
+        "trueSplashRate": 25.8,
+        "wheelPlayables": 3.48,
+        "wheelMdRate": 48.0,
+        "offColorSignalTakeRate": 18.9,
+        "p1p1PlayRate": 80.5,
+        "p1p1RmRate": 82.3,
+        "p1p1CuRate": 78.4,
+        "p2p3BombTakeRate": 16.2,
+        "p2p3BombPlayRate": 12.5,
+        "lockCurveP1P8": [
+          79.1,
+          81.0,
+          84.0,
+          87.4,
+          88.6,
+          89.0,
+          89.6,
+          89.8
+        ],
+        "maindeck": {
+          "cmc12": 11.68,
+          "cmc3": 6.15,
+          "cmc4": 3.2,
+          "cmc5p": 2.17,
+          "creatures": 11.87,
+          "nonCreatures": 11.33,
+          "removals": 3.89,
+          "fixers": 2.71,
+          "hybridOnColor": 2.33
+        }
+      },
+      "avg": {
+        "n": 1316,
+        "trueSplashRate": 21.7,
+        "wheelPlayables": 3.81,
+        "wheelMdRate": 51.7,
+        "offColorSignalTakeRate": 12.1,
+        "p1p1PlayRate": 81.2,
+        "lockCurveP1P8": [
+          82.4,
+          83.0,
+          87.9,
+          88.0,
+          88.9,
+          93.1,
+          91.7,
+          89.7
+        ],
+        "maindeck": {
+          "cmc12": 11.53,
+          "cmc3": 6.05,
+          "cmc4": 3.04,
+          "cmc5p": 2.63,
+          "creatures": 12.24,
+          "nonCreatures": 11.01,
+          "removals": 3.92,
+          "fixers": 3.06,
+          "hybridOnColor": 2.12
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.76,
+        "offColorSignalDelta": 6.8,
+        "p2p3BombTakeDelta": 5.1,
+        "priorityShifts": {
+          "fixers": 0.33,
+          "twoDrops": -0.06,
+          "removals": 0.0,
+          "rares": 0.05
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "BR",
+          "topShare": 31.16,
+          "avgShare": 24.47,
+          "delta": 6.7
+        },
+        {
+          "pair": "WU",
+          "topShare": 18.6,
+          "avgShare": 15.65,
+          "delta": 3.0
+        },
+        {
+          "pair": "UB",
+          "topShare": 3.78,
+          "avgShare": 2.2,
+          "delta": 1.6
+        },
+        {
+          "pair": "WB",
+          "topShare": 1.07,
+          "avgShare": 0.68,
+          "delta": 0.4
+        },
+        {
+          "pair": "RG",
+          "topShare": 0.86,
+          "avgShare": 0.99,
+          "delta": -0.1
+        },
+        {
+          "pair": "UR",
+          "topShare": 1.48,
+          "avgShare": 1.75,
+          "delta": -0.3
+        },
+        {
+          "pair": "WG",
+          "topShare": 0.33,
+          "avgShare": 1.06,
+          "delta": -0.7
+        },
+        {
+          "pair": "BG",
+          "topShare": 17.73,
+          "avgShare": 18.69,
+          "delta": -1.0
+        },
+        {
+          "pair": "UG",
+          "topShare": 9.2,
+          "avgShare": 13.68,
+          "delta": -4.5
+        },
+        {
+          "pair": "WR",
+          "topShare": 15.8,
+          "avgShare": 20.82,
+          "delta": -5.0
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "MSH",
+    "format": "PremierDraft",
+    "set_name": "Marvel Super Heroes",
+    "release_date": "2026-06-23",
+    "dataset_updated_at": "2026-07-26",
+    "total_drafts": 3689,
+    "top_drafts": 2424,
+    "avg_drafts": 1265,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 55.5,
+      "top": {
+        "n": 2424,
+        "trueSplashRate": 45.1,
+        "wheelPlayables": 6.51,
+        "wheelMdRate": 49.6,
+        "offColorSignalTakeRate": 19.2,
+        "p1p1PlayRate": 83.9,
+        "p1p1RmRate": 84.7,
+        "p1p1CuRate": 82.6,
+        "p2p3BombTakeRate": 23.3,
+        "p2p3BombPlayRate": 20.1,
+        "lockCurveP1P8": [
+          78.1,
+          78.5,
+          82.2,
+          84.9,
+          85.8,
+          85.6,
+          85.8,
+          86.0
+        ],
+        "maindeck": {
+          "cmc12": 9.17,
+          "cmc3": 6.79,
+          "cmc4": 4.67,
+          "cmc5p": 2.52,
+          "creatures": 14.51,
+          "nonCreatures": 8.64,
+          "removals": 5.17,
+          "fixers": 3.65,
+          "hybridOnColor": 0.83
+        }
+      },
+      "avg": {
+        "n": 1265,
+        "trueSplashRate": 43.1,
+        "wheelPlayables": 6.86,
+        "wheelMdRate": 50.4,
+        "offColorSignalTakeRate": 12.4,
+        "p1p1PlayRate": 84.0,
+        "lockCurveP1P8": [
+          81.1,
+          78.5,
+          85.5,
+          84.5,
+          86.6,
+          87.8,
+          88.6,
+          87.0
+        ],
+        "maindeck": {
+          "cmc12": 9.01,
+          "cmc3": 7.01,
+          "cmc4": 4.62,
+          "cmc5p": 2.56,
+          "creatures": 14.75,
+          "nonCreatures": 8.45,
+          "removals": 4.97,
+          "fixers": 3.52,
+          "hybridOnColor": 0.9
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.85,
+        "offColorSignalDelta": 6.8,
+        "p2p3BombTakeDelta": 2.7,
+        "priorityShifts": {
+          "fixers": -0.03,
+          "twoDrops": -0.04,
+          "removals": -0.03,
+          "rares": 0.07
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "WU",
+          "topShare": 23.93,
+          "avgShare": 14.15,
+          "delta": 9.8
+        },
+        {
+          "pair": "WB",
+          "topShare": 9.69,
+          "avgShare": 9.17,
+          "delta": 0.5
+        },
+        {
+          "pair": "WG",
+          "topShare": 12.0,
+          "avgShare": 11.54,
+          "delta": 0.5
+        },
+        {
+          "pair": "UG",
+          "topShare": 8.37,
+          "avgShare": 8.77,
+          "delta": -0.4
+        },
+        {
+          "pair": "WR",
+          "topShare": 6.89,
+          "avgShare": 7.91,
+          "delta": -1.0
+        },
+        {
+          "pair": "BG",
+          "topShare": 6.64,
+          "avgShare": 7.67,
+          "delta": -1.0
+        },
+        {
+          "pair": "UB",
+          "topShare": 12.5,
+          "avgShare": 13.6,
+          "delta": -1.1
+        },
+        {
+          "pair": "RG",
+          "topShare": 3.75,
+          "avgShare": 5.85,
+          "delta": -2.1
+        },
+        {
+          "pair": "BR",
+          "topShare": 7.26,
+          "avgShare": 9.72,
+          "delta": -2.5
+        },
+        {
+          "pair": "UR",
+          "topShare": 8.95,
+          "avgShare": 11.62,
+          "delta": -2.7
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "SOS",
+    "format": "PremierDraft",
+    "set_name": "Secrets of Strixhaven",
+    "release_date": "2026-04-21",
+    "dataset_updated_at": "2026-06-02",
+    "total_drafts": 3754,
+    "top_drafts": 2427,
+    "avg_drafts": 1327,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 54.9,
+      "top": {
+        "n": 2427,
+        "trueSplashRate": 41.4,
+        "wheelPlayables": 6.83,
+        "wheelMdRate": 50.7,
+        "offColorSignalTakeRate": 17.3,
+        "p1p1PlayRate": 80.1,
+        "p1p1RmRate": 82.9,
+        "p1p1CuRate": 74.4,
+        "p2p3BombTakeRate": 14.1,
+        "p2p3BombPlayRate": 10.4,
+        "lockCurveP1P8": [
+          76.2,
+          74.3,
+          77.2,
+          81.0,
+          81.1,
+          83.8,
+          85.2,
+          84.3
+        ],
+        "maindeck": {
+          "cmc12": 11.64,
+          "cmc3": 5.13,
+          "cmc4": 2.77,
+          "cmc5p": 3.48,
+          "creatures": 8.97,
+          "nonCreatures": 14.06,
+          "removals": 5.69,
+          "fixers": 2.44,
+          "hybridOnColor": 0.56
+        }
+      },
+      "avg": {
+        "n": 1327,
+        "trueSplashRate": 40.8,
+        "wheelPlayables": 7.12,
+        "wheelMdRate": 49.5,
+        "offColorSignalTakeRate": 11.8,
+        "p1p1PlayRate": 80.9,
+        "lockCurveP1P8": [
+          77.1,
+          75.1,
+          79.9,
+          80.7,
+          83.8,
+          85.3,
+          84.4,
+          84.2
+        ],
+        "maindeck": {
+          "cmc12": 12.1,
+          "cmc3": 5.09,
+          "cmc4": 2.59,
+          "cmc5p": 3.31,
+          "creatures": 9.24,
+          "nonCreatures": 13.86,
+          "removals": 5.06,
+          "fixers": 2.37,
+          "hybridOnColor": 0.54
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.7,
+        "offColorSignalDelta": 5.5,
+        "p2p3BombTakeDelta": 0.6,
+        "priorityShifts": {
+          "fixers": 0.13,
+          "twoDrops": 0.02,
+          "removals": -0.19,
+          "rares": 0.01
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "WR",
+          "topShare": 22.62,
+          "avgShare": 14.24,
+          "delta": 8.4
+        },
+        {
+          "pair": "WU",
+          "topShare": 0.25,
+          "avgShare": 0.08,
+          "delta": 0.2
+        },
+        {
+          "pair": "UB",
+          "topShare": 0.37,
+          "avgShare": 0.23,
+          "delta": 0.1
+        },
+        {
+          "pair": "RG",
+          "topShare": 0.49,
+          "avgShare": 0.38,
+          "delta": 0.1
+        },
+        {
+          "pair": "WG",
+          "topShare": 0.21,
+          "avgShare": 0.23,
+          "delta": -0.0
+        },
+        {
+          "pair": "BR",
+          "topShare": 0.21,
+          "avgShare": 0.3,
+          "delta": -0.1
+        },
+        {
+          "pair": "WB",
+          "topShare": 16.44,
+          "avgShare": 17.18,
+          "delta": -0.7
+        },
+        {
+          "pair": "UR",
+          "topShare": 24.19,
+          "avgShare": 25.62,
+          "delta": -1.4
+        },
+        {
+          "pair": "BG",
+          "topShare": 19.04,
+          "avgShare": 21.4,
+          "delta": -2.4
+        },
+        {
+          "pair": "UG",
+          "topShare": 16.19,
+          "avgShare": 20.35,
+          "delta": -4.2
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "TMT",
+    "format": "PremierDraft",
+    "set_name": "Teenage Mutant Ninja Turtles",
+    "release_date": "2026-03-03",
+    "dataset_updated_at": "2026-04-08",
+    "total_drafts": 3755,
+    "top_drafts": 2401,
+    "avg_drafts": 1354,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 56.3,
+      "top": {
+        "n": 2401,
+        "trueSplashRate": 33.0,
+        "wheelPlayables": 4.27,
+        "wheelMdRate": 48.7,
+        "offColorSignalTakeRate": 23.0,
+        "p1p1PlayRate": null,
+        "p1p1RmRate": null,
+        "p1p1CuRate": null,
+        "p2p3BombTakeRate": 19.5,
+        "p2p3BombPlayRate": 15.6,
+        "lockCurveP1P8": [
+          78.6,
+          76.3,
+          81.0,
+          84.7,
+          85.1,
+          87.3,
+          87.2,
+          88.3
+        ],
+        "maindeck": {
+          "cmc12": 10.43,
+          "cmc3": 5.2,
+          "cmc4": 3.7,
+          "cmc5p": 3.82,
+          "creatures": 14.36,
+          "nonCreatures": 8.79,
+          "removals": 5.52,
+          "fixers": 3.77,
+          "hybridOnColor": 2.81
+        }
+      },
+      "avg": {
+        "n": 1354,
+        "trueSplashRate": 27.5,
+        "wheelPlayables": 4.9,
+        "wheelMdRate": 52.5,
+        "offColorSignalTakeRate": 14.0,
+        "p1p1PlayRate": null,
+        "lockCurveP1P8": [
+          82.4,
+          77.9,
+          83.7,
+          86.3,
+          88.3,
+          90.3,
+          90.0,
+          89.5
+        ],
+        "maindeck": {
+          "cmc12": 9.89,
+          "cmc3": 5.73,
+          "cmc4": 3.91,
+          "cmc5p": 3.74,
+          "creatures": 15.04,
+          "nonCreatures": 8.22,
+          "removals": 5.51,
+          "fixers": 3.3,
+          "hybridOnColor": 2.71
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.94,
+        "offColorSignalDelta": 9.0,
+        "p2p3BombTakeDelta": 3.2,
+        "priorityShifts": {
+          "fixers": -0.27,
+          "twoDrops": -0.11,
+          "removals": -0.1,
+          "rares": 0.0
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "UR",
+          "topShare": 25.82,
+          "avgShare": 22.16,
+          "delta": 3.7
+        },
+        {
+          "pair": "WB",
+          "topShare": 21.95,
+          "avgShare": 18.61,
+          "delta": 3.3
+        },
+        {
+          "pair": "UG",
+          "topShare": 17.03,
+          "avgShare": 15.73,
+          "delta": 1.3
+        },
+        {
+          "pair": "WG",
+          "topShare": 2.54,
+          "avgShare": 1.92,
+          "delta": 0.6
+        },
+        {
+          "pair": "WU",
+          "topShare": 1.71,
+          "avgShare": 1.7,
+          "delta": 0.0
+        },
+        {
+          "pair": "UB",
+          "topShare": 1.71,
+          "avgShare": 1.7,
+          "delta": 0.0
+        },
+        {
+          "pair": "BR",
+          "topShare": 0.58,
+          "avgShare": 1.03,
+          "delta": -0.5
+        },
+        {
+          "pair": "RG",
+          "topShare": 0.62,
+          "avgShare": 1.26,
+          "delta": -0.6
+        },
+        {
+          "pair": "WR",
+          "topShare": 11.33,
+          "avgShare": 14.62,
+          "delta": -3.3
+        },
+        {
+          "pair": "BG",
+          "topShare": 16.7,
+          "avgShare": 21.27,
+          "delta": -4.6
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "ECL",
+    "format": "PremierDraft",
+    "set_name": "Lorwyn Eclipsed",
+    "release_date": "2026-01-20",
+    "dataset_updated_at": "2026-02-08",
+    "total_drafts": 3871,
+    "top_drafts": 2407,
+    "avg_drafts": 1464,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 54.4,
+      "top": {
+        "n": 2407,
+        "trueSplashRate": 25.8,
+        "wheelPlayables": 4.48,
+        "wheelMdRate": 43.2,
+        "offColorSignalTakeRate": 17.9,
+        "p1p1PlayRate": null,
+        "p1p1RmRate": null,
+        "p1p1CuRate": null,
+        "p2p3BombTakeRate": 17.3,
+        "p2p3BombPlayRate": 11.7,
+        "lockCurveP1P8": [
+          77.7,
+          78.1,
+          82.7,
+          83.9,
+          85.4,
+          87.0,
+          87.9,
+          88.2
+        ],
+        "maindeck": {
+          "cmc12": 9.78,
+          "cmc3": 5.78,
+          "cmc4": 3.84,
+          "cmc5p": 3.59,
+          "creatures": 15.45,
+          "nonCreatures": 7.53,
+          "removals": 4.01,
+          "fixers": 1.24,
+          "hybridOnColor": 3.29
+        }
+      },
+      "avg": {
+        "n": 1464,
+        "trueSplashRate": 24.0,
+        "wheelPlayables": 4.68,
+        "wheelMdRate": 45.6,
+        "offColorSignalTakeRate": 11.5,
+        "p1p1PlayRate": null,
+        "lockCurveP1P8": [
+          78.8,
+          81.0,
+          83.7,
+          86.2,
+          88.0,
+          87.5,
+          89.3,
+          88.8
+        ],
+        "maindeck": {
+          "cmc12": 9.89,
+          "cmc3": 6.16,
+          "cmc4": 3.66,
+          "cmc5p": 3.31,
+          "creatures": 15.17,
+          "nonCreatures": 7.85,
+          "removals": 4.11,
+          "fixers": 1.19,
+          "hybridOnColor": 3.22
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.53,
+        "offColorSignalDelta": 6.4,
+        "p2p3BombTakeDelta": 2.0,
+        "priorityShifts": {
+          "fixers": 0.04,
+          "twoDrops": -0.01,
+          "removals": 0.02,
+          "rares": 0.05
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "WU",
+          "topShare": 20.65,
+          "avgShare": 15.85,
+          "delta": 4.8
+        },
+        {
+          "pair": "BG",
+          "topShare": 20.11,
+          "avgShare": 16.39,
+          "delta": 3.7
+        },
+        {
+          "pair": "UR",
+          "topShare": 15.41,
+          "avgShare": 14.75,
+          "delta": 0.7
+        },
+        {
+          "pair": "RG",
+          "topShare": 4.61,
+          "avgShare": 4.23,
+          "delta": 0.4
+        },
+        {
+          "pair": "UG",
+          "topShare": 3.95,
+          "avgShare": 3.69,
+          "delta": 0.3
+        },
+        {
+          "pair": "WB",
+          "topShare": 2.2,
+          "avgShare": 3.01,
+          "delta": -0.8
+        },
+        {
+          "pair": "WG",
+          "topShare": 14.67,
+          "avgShare": 15.64,
+          "delta": -1.0
+        },
+        {
+          "pair": "WR",
+          "topShare": 3.03,
+          "avgShare": 4.23,
+          "delta": -1.2
+        },
+        {
+          "pair": "UB",
+          "topShare": 3.41,
+          "avgShare": 4.71,
+          "delta": -1.3
+        },
+        {
+          "pair": "BR",
+          "topShare": 11.97,
+          "avgShare": 17.49,
+          "delta": -5.5
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "TLA",
+    "format": "PremierDraft",
+    "set_name": "Avatar Legends",
+    "release_date": "2025-11-18",
+    "dataset_updated_at": "2026-01-10",
+    "total_drafts": 3774,
+    "top_drafts": 2393,
+    "avg_drafts": 1381,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 55.4,
+      "top": {
+        "n": 2393,
+        "trueSplashRate": 35.1,
+        "wheelPlayables": 4.78,
+        "wheelMdRate": 48.7,
+        "offColorSignalTakeRate": 23.1,
+        "p1p1PlayRate": null,
+        "p1p1RmRate": null,
+        "p1p1CuRate": null,
+        "p2p3BombTakeRate": 27.7,
+        "p2p3BombPlayRate": 19.9,
+        "lockCurveP1P8": [
+          73.1,
+          77.0,
+          80.9,
+          82.8,
+          85.9,
+          86.7,
+          87.5,
+          87.4
+        ],
+        "maindeck": {
+          "cmc12": 11.02,
+          "cmc3": 5.8,
+          "cmc4": 3.28,
+          "cmc5p": 3.07,
+          "creatures": 13.74,
+          "nonCreatures": 9.43,
+          "removals": 3.68,
+          "fixers": 2.87,
+          "hybridOnColor": 2.59
+        }
+      },
+      "avg": {
+        "n": 1381,
+        "trueSplashRate": 36.9,
+        "wheelPlayables": 5.01,
+        "wheelMdRate": 50.5,
+        "offColorSignalTakeRate": 14.2,
+        "p1p1PlayRate": null,
+        "lockCurveP1P8": [
+          74.7,
+          80.6,
+          80.9,
+          84.5,
+          85.3,
+          86.8,
+          88.9,
+          87.4
+        ],
+        "maindeck": {
+          "cmc12": 10.49,
+          "cmc3": 5.98,
+          "cmc4": 3.59,
+          "cmc5p": 3.15,
+          "creatures": 13.99,
+          "nonCreatures": 9.21,
+          "removals": 3.93,
+          "fixers": 2.94,
+          "hybridOnColor": 2.51
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.54,
+        "offColorSignalDelta": 8.9,
+        "p2p3BombTakeDelta": 6.2,
+        "priorityShifts": {
+          "fixers": 0.03,
+          "twoDrops": -0.03,
+          "removals": -0.01,
+          "rares": -0.09
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "UR",
+          "topShare": 13.12,
+          "avgShare": 10.21,
+          "delta": 2.9
+        },
+        {
+          "pair": "WU",
+          "topShare": 14.21,
+          "avgShare": 11.66,
+          "delta": 2.6
+        },
+        {
+          "pair": "UG",
+          "topShare": 12.75,
+          "avgShare": 10.43,
+          "delta": 2.3
+        },
+        {
+          "pair": "WR",
+          "topShare": 11.41,
+          "avgShare": 9.27,
+          "delta": 2.1
+        },
+        {
+          "pair": "RG",
+          "topShare": 7.35,
+          "avgShare": 6.44,
+          "delta": 0.9
+        },
+        {
+          "pair": "BG",
+          "topShare": 6.98,
+          "avgShare": 7.24,
+          "delta": -0.3
+        },
+        {
+          "pair": "UB",
+          "topShare": 11.95,
+          "avgShare": 12.53,
+          "delta": -0.6
+        },
+        {
+          "pair": "WB",
+          "topShare": 6.18,
+          "avgShare": 8.69,
+          "delta": -2.5
+        },
+        {
+          "pair": "WG",
+          "topShare": 9.28,
+          "avgShare": 12.67,
+          "delta": -3.4
+        },
+        {
+          "pair": "BR",
+          "topShare": 6.77,
+          "avgShare": 10.86,
+          "delta": -4.1
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "EOE",
+    "format": "PremierDraft",
+    "set_name": "Edge of Eternities",
+    "release_date": "2025-07-25",
+    "dataset_updated_at": "2025-09-02",
+    "total_drafts": 3859,
+    "top_drafts": 2421,
+    "avg_drafts": 1438,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 54.8,
+      "top": {
+        "n": 2421,
+        "trueSplashRate": 26.4,
+        "wheelPlayables": 4.5,
+        "wheelMdRate": 44.0,
+        "offColorSignalTakeRate": 22.5,
+        "p1p1PlayRate": 79.9,
+        "p1p1RmRate": 80.8,
+        "p1p1CuRate": 78.8,
+        "p2p3BombTakeRate": 15.5,
+        "p2p3BombPlayRate": 10.4,
+        "lockCurveP1P8": [
+          78.6,
+          80.4,
+          81.9,
+          83.2,
+          84.6,
+          85.2,
+          85.4,
+          85.2
+        ],
+        "maindeck": {
+          "cmc12": 9.8,
+          "cmc3": 5.27,
+          "cmc4": 3.87,
+          "cmc5p": 4.15,
+          "creatures": 13.48,
+          "nonCreatures": 9.61,
+          "removals": 4.56,
+          "fixers": 3.86,
+          "hybridOnColor": 0.0
+        }
+      },
+      "avg": {
+        "n": 1438,
+        "trueSplashRate": 21.8,
+        "wheelPlayables": 4.64,
+        "wheelMdRate": 44.7,
+        "offColorSignalTakeRate": 16.8,
+        "p1p1PlayRate": 80.5,
+        "lockCurveP1P8": [
+          80.7,
+          80.8,
+          83.4,
+          84.8,
+          85.1,
+          88.2,
+          85.4,
+          86.1
+        ],
+        "maindeck": {
+          "cmc12": 9.7,
+          "cmc3": 5.51,
+          "cmc4": 3.85,
+          "cmc5p": 4.09,
+          "creatures": 13.32,
+          "nonCreatures": 9.83,
+          "removals": 4.59,
+          "fixers": 3.25,
+          "hybridOnColor": 0.0
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.48,
+        "offColorSignalDelta": 5.7,
+        "p2p3BombTakeDelta": 2.8,
+        "priorityShifts": {
+          "fixers": -0.28,
+          "twoDrops": -0.03,
+          "removals": 0.08,
+          "rares": 0.11
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "UG",
+          "topShare": 15.57,
+          "avgShare": 9.11,
+          "delta": 6.5
+        },
+        {
+          "pair": "RG",
+          "topShare": 12.89,
+          "avgShare": 9.46,
+          "delta": 3.4
+        },
+        {
+          "pair": "WU",
+          "topShare": 10.29,
+          "avgShare": 10.64,
+          "delta": -0.4
+        },
+        {
+          "pair": "WG",
+          "topShare": 10.29,
+          "avgShare": 10.92,
+          "delta": -0.6
+        },
+        {
+          "pair": "BG",
+          "topShare": 6.98,
+          "avgShare": 7.65,
+          "delta": -0.7
+        },
+        {
+          "pair": "UR",
+          "topShare": 7.48,
+          "avgShare": 8.41,
+          "delta": -0.9
+        },
+        {
+          "pair": "WR",
+          "topShare": 5.7,
+          "avgShare": 7.09,
+          "delta": -1.4
+        },
+        {
+          "pair": "UB",
+          "topShare": 12.1,
+          "avgShare": 13.7,
+          "delta": -1.6
+        },
+        {
+          "pair": "WB",
+          "topShare": 7.6,
+          "avgShare": 9.53,
+          "delta": -1.9
+        },
+        {
+          "pair": "BR",
+          "topShare": 11.11,
+          "avgShare": 13.49,
+          "delta": -2.4
+        }
+      ]
+    }
+  },
+  {
+    "set_code": "FIN",
+    "format": "PremierDraft",
+    "set_name": "Final Fantasy",
+    "release_date": "2025-06-10",
+    "dataset_updated_at": "2025-07-18",
+    "total_drafts": 3763,
+    "top_drafts": 2444,
+    "avg_drafts": 1319,
+    "metrics": {
+      "version": 2,
+      "formatMeanWr": 55.2,
+      "top": {
+        "n": 2444,
+        "trueSplashRate": 38.3,
+        "wheelPlayables": 5.53,
+        "wheelMdRate": 50.6,
+        "offColorSignalTakeRate": 19.6,
+        "p1p1PlayRate": 80.8,
+        "p1p1RmRate": 82.3,
+        "p1p1CuRate": 78.6,
+        "p2p3BombTakeRate": 14.8,
+        "p2p3BombPlayRate": 12.3,
+        "lockCurveP1P8": [
+          76.2,
+          76.3,
+          78.8,
+          80.5,
+          83.4,
+          84.1,
+          83.8,
+          85.5
+        ],
+        "maindeck": {
+          "cmc12": 10.13,
+          "cmc3": 5.5,
+          "cmc4": 3.97,
+          "cmc5p": 3.5,
+          "creatures": 11.66,
+          "nonCreatures": 11.44,
+          "removals": 4.29,
+          "fixers": 4.04,
+          "hybridOnColor": 0.0
+        }
+      },
+      "avg": {
+        "n": 1319,
+        "trueSplashRate": 39.0,
+        "wheelPlayables": 5.69,
+        "wheelMdRate": 51.9,
+        "offColorSignalTakeRate": 12.7,
+        "p1p1PlayRate": 82.9,
+        "lockCurveP1P8": [
+          78.8,
+          78.6,
+          80.5,
+          83.8,
+          84.6,
+          86.4,
+          89.1,
+          88.0
+        ],
+        "maindeck": {
+          "cmc12": 9.86,
+          "cmc3": 5.63,
+          "cmc4": 3.87,
+          "cmc5p": 3.85,
+          "creatures": 12.06,
+          "nonCreatures": 11.15,
+          "removals": 4.27,
+          "fixers": 4.2,
+          "hybridOnColor": 0.0
+        }
+      },
+      "edges": {
+        "cardEvalWrDelta": 0.55,
+        "offColorSignalDelta": 6.9,
+        "p2p3BombTakeDelta": -0.1,
+        "priorityShifts": {
+          "fixers": 0.08,
+          "twoDrops": -0.03,
+          "removals": -0.28,
+          "rares": 0.01
+        }
+      },
+      "pairOverIndex": [
+        {
+          "pair": "UG",
+          "topShare": 12.85,
+          "avgShare": 8.42,
+          "delta": 4.4
+        },
+        {
+          "pair": "WU",
+          "topShare": 13.34,
+          "avgShare": 10.08,
+          "delta": 3.3
+        },
+        {
+          "pair": "UB",
+          "topShare": 11.95,
+          "avgShare": 11.3,
+          "delta": 0.6
+        },
+        {
+          "pair": "WR",
+          "topShare": 9.0,
+          "avgShare": 9.02,
+          "delta": -0.0
+        },
+        {
+          "pair": "WG",
+          "topShare": 8.8,
+          "avgShare": 8.95,
+          "delta": -0.1
+        },
+        {
+          "pair": "UR",
+          "topShare": 11.42,
+          "avgShare": 11.68,
+          "delta": -0.3
+        },
+        {
+          "pair": "WB",
+          "topShare": 7.41,
+          "avgShare": 8.34,
+          "delta": -0.9
+        },
+        {
+          "pair": "BG",
+          "topShare": 11.25,
+          "avgShare": 12.96,
+          "delta": -1.7
+        },
+        {
+          "pair": "BR",
+          "topShare": 7.94,
+          "avgShare": 10.39,
+          "delta": -2.5
+        },
+        {
+          "pair": "RG",
+          "topShare": 6.06,
+          "avgShare": 8.87,
+          "delta": -2.8
+        }
+      ]
+    }
+  }
+]

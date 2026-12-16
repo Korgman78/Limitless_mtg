@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "format": "PremierDraft",
+  "trained_at": "2026-12-16T13:40:36.293437+00:00",
+  "trained_sets": [
+    "FRA",
+    "HOB",
+    "MSH",
+    "TRK"
+  ],
+  "seat_softmax_tau": 6.0,
+  "feature_names": [
+    "wr_global",
+    "wr_in_seat",
+    "on_color_fit",
+    "equity_match",
+    "is_gold",
+    "is_land",
+    "is_fixing",
+    "synergy_pool",
+    "curve_need",
+    "creature_need",
+    "removal_need",
+    "late_signal"
+  ],
+  "phases": [
+    {
+      "name": "P1P1-P1P4",
+      "pick_min": 0,
+      "pick_max": 3,
+      "weights": {
+        "wr_global": 0.63148,
+        "wr_in_seat": 1.18015,
+        "on_color_fit": 1.84696,
+        "equity_match": 1.4153,
+        "is_gold": 1.21013,
+        "is_land": -0.44755,
+        "is_fixing": -0.2368,
+        "synergy_pool": 0.83331,
+        "curve_need": 0.1604,
+        "creature_need": 0.09184,
+        "removal_need": 0.43019,
+        "late_signal": 0.34735
+      }
+    },
+    {
+      "name": "P1P5-P1P10",
+      "pick_min": 4,
+      "pick_max": 9,
+      "weights": {
+        "wr_global": 0.35107,
+        "wr_in_seat": 0.9036,
+        "on_color_fit": 1.96784,
+        "equity_match": 1.56021,
+        "is_gold": 1.33441,
+        "is_land": -0.19788,
+        "is_fixing": 0.04024,
+        "synergy_pool": 0.9182,
+        "curve_need": 0.18684,
+        "creature_need": 0.10977,
+        "removal_need": 0.55379,
+        "late_signal": 0.25159
+      }
+    },
+    {
+      "name": "P1P11-P2P6",
+      "pick_min": 10,
+      "pick_max": 19,
+      "weights": {
+        "wr_global": 0.3996,
+        "wr_in_seat": 0.96652,
+        "on_color_fit": 1.96175,
+        "equity_match": 1.65385,
+        "is_gold": 1.43322,
+        "is_land": -0.21827,
+        "is_fixing": 0.12753,
+        "synergy_pool": 0.86946,
+        "curve_need": 0.21154,
+        "creature_need": 0.11332,
+        "removal_need": 0.71995,
+        "late_signal": 0.07815
+      }
+    },
+    {
+      "name": "P2P7-P3P14",
+      "pick_min": 20,
+      "pick_max": 44,
+      "weights": {
+        "wr_global": 0.31132,
+        "wr_in_seat": 0.81195,
+        "on_color_fit": 1.96126,
+        "equity_match": 1.70508,
+        "is_gold": 1.51274,
+        "is_land": -0.09386,
+        "is_fixing": 0.33224,
+        "synergy_pool": 0.77489,
+        "curve_need": 0.20499,
+        "creature_need": 0.07063,
+        "removal_need": 0.86606,
+        "late_signal": 0.06484
+      }
+    }
+  ],
+  "cv_summary": {
+    "loso_avg_top1": 50.29,
+    "loso_avg_top3": 83.47,
+    "gbdt_ceiling_holdout": "TRK",
+    "gbdt_ceiling_top1": 50.68
+  }
+}
