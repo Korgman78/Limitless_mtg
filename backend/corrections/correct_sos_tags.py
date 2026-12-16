@@ -309,6 +309,14 @@ removal_corrections = [
     # Matterbending Mage: "return up to one other target creature to its
     # owner's hand." Same regex gap.
     removal("Matterbending Mage", True),
+
+    # Burrog Barrage: bite spell ("deals damage equal to its power to up to
+    # one target creature an opponent controls").
+    removal("Burrog Barrage", True),
+
+    # Steal the Show: mode dealing damage equal to instant/sorcery count in GY
+    # to target creature or planeswalker.
+    removal("Steal the Show", True),
 ]
 
 # ======================================================================

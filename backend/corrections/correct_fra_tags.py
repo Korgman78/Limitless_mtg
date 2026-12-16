@@ -23,7 +23,7 @@ Corrections couvertes :
   2. Threshold : dependances effacees — 6 cartes
   3. Dependances PLANESWALKER — 17 cartes
   4. Dependance PREPARED — 1 carte
-  5. Corrections is_removal — 8 cartes
+  5. Corrections is_removal — 10 cartes
   6. Support : planeswalker (empower + planeswalkers) — 42 cartes
   7. Support : prepared — 17 cartes
   8. Support : threshold (remplisseurs de cimetiere) — 29 cartes
@@ -301,6 +301,12 @@ removal_corrections = [
 
     # Seasoned Cryomancer : tap + stun counters selon les cartes defaussees.
     removal("Seasoned Cryomancer", True),
+
+    # Compel Brutality : bite spell (creature power / PW loyalty -> target creature/PW).
+    removal("Compel Brutality", True),
+
+    # Flourishing Grapple : bite spell (creature power -> target R/W creature/PW).
+    removal("Flourishing Grapple", True),
 ]
 
 # ======================================================================

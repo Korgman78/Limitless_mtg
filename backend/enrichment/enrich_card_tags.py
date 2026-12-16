@@ -44,6 +44,13 @@ REMOVAL_PATTERNS = [
     re.compile(r'\bexile target\b.*\b((nonland|nonartifact|nonenchantment)\s+)?(creature|permanent|planeswalker)\b', re.IGNORECASE),
     re.compile(r'\bexile (up to )?(one )?target\b.*\b((nonland|nonartifact|nonenchantment)\s+)?(creature|permanent|planeswalker)\b', re.IGNORECASE),
     re.compile(r'\bdeals? \d+ damage\b.*\btarget\b', re.IGNORECASE),
+    # Bite & variable-damage removal (e.g. "each deal damage equal to their power to target creature")
+    re.compile(
+        r'\bdeals? damage equal to\b.*\bto (?:(?:up to (?:one|\d+) |another )?target '
+        r'(?:(?:nonland|nonartifact|nonenchantment|attacking|blocking|tapped|untapped)\s+)*'
+        r'(?:creature|planeswalker|permanent)|any (?:other )?target|that (?:creature|planeswalker|permanent))\b',
+        re.IGNORECASE,
+    ),
     re.compile(r'\btarget\b.*-\d+/-\d+', re.IGNORECASE),
     re.compile(r'\btarget creature gets -\d+', re.IGNORECASE),
     # Counter-based shrink/exile style effects (e.g. "Put four -1/-1 counters on target creature")
