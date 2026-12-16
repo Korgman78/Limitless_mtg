@@ -278,8 +278,8 @@ const MarketCardItem: React.FC<{
   onClick?: () => void
 }> = ({ item, index, bucket, baselineWr, periodPhrase, onClick }) => {
   const alsaDelta = item.alsaDelta ?? 0
-  const isEarlier = alsaDelta < -0.05
-  const isLater = alsaDelta > 0.05
+  const isEarlier = alsaDelta <= -0.015
+  const isLater = alsaDelta >= 0.015
 
   const borderColor =
     bucket === 'heated'
@@ -592,16 +592,16 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
   return (
     <div className="flex flex-col h-full bg-slate-950 overflow-y-auto">
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-gradient-to-r from-indigo-950/95 via-slate-900/95 to-purple-950/95 backdrop-blur-md px-5 pt-8 pb-4 md:py-4 border-b border-indigo-500/20">
-        <div className="max-w-3xl lg:max-w-5xl mx-auto space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30">
-                <Activity className="w-5 h-5 text-indigo-400" />
+      <div className="sticky top-0 z-10 bg-gradient-to-r from-indigo-950/95 via-slate-900/95 to-purple-950/95 backdrop-blur-md px-4 pt-6 pb-2.5 md:px-5 md:py-3.5 border-b border-indigo-500/20">
+        <div className="max-w-3xl lg:max-w-5xl mx-auto space-y-2 md:space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 md:p-2 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 shrink-0">
+                <Activity className="w-4 h-4 md:w-5 md:h-5 text-indigo-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h2 className="text-lg font-black text-white tracking-tight">Metagame Pulse</h2>
+                  <h2 className="text-base md:text-lg font-black text-white tracking-tight truncate">Metagame Pulse</h2>
                   <Tooltip
                     tapToOpen
                     content={
@@ -612,12 +612,12 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
                       </div>
                     }
                   >
-                    <button type="button" aria-label="How trends work" className="p-0.5 -m-0.5 text-slate-400 hover:text-white cursor-help transition-colors">
+                    <button type="button" aria-label="How trends work" className="p-0.5 -m-0.5 text-slate-400 hover:text-white cursor-help transition-colors shrink-0">
                       <HelpCircle size={14} />
                     </button>
                   </Tooltip>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
                   {isDraft
                     ? 'How archetypes, draft pick order & trophy decks are shifting'
                     : 'How archetypes, card win rates & trophy decks are shifting'}
@@ -626,16 +626,17 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
             </div>
           </div>
 
-          {/* Time filter */}
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* Time filter — single row on both mobile (4-col grid) & desktop */}
+          <div className="grid grid-cols-4 sm:inline-flex gap-1.5 sm:gap-2">
             {TIME_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
+                type="button"
                 onClick={() => setTimeWindow(opt.value)}
-                className={`px-3.5 py-2 md:px-3 md:py-1.5 rounded-lg text-xs md:text-[11px] font-bold transition-all min-h-[38px] md:min-h-0 ${
+                className={`px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap text-center transition-all ${
                   timeWindow === opt.value
                     ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 shadow-[0_0_12px_rgba(99,102,241,0.15)]'
-                    : 'bg-slate-800/60 text-slate-500 border border-slate-700/40 hover:text-slate-300 hover:border-slate-600'
+                    : 'bg-slate-800/60 text-slate-400 border border-slate-700/40 hover:text-slate-200 hover:border-slate-600'
                 }`}
               >
                 {opt.label}
@@ -698,15 +699,15 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
                 subtitle={`Where pick order (ALSA) & win rate are diverging vs ${periodPhrase}`}
                 helpContent={
                   <div className="max-w-[280px] text-[10px] leading-relaxed space-y-1.5">
-                    <p><strong className="text-white">Why Commons &amp; Uncommons ({MIN_CARD_GAMES}+ games)?</strong> Rares and mythics have noisy Day-1 win rates. C/U pick order converges fast and drives real draft equity.</p>
+                    <p><strong className="text-white">Why Commons &amp; Uncommons ({data?.market.minCardGames ?? MIN_CARD_GAMES}+ games)?</strong> Rares and mythics have noisy Day-1 win rates. C/U pick order converges fast and drives real draft equity. The game &amp; shift thresholds scale automatically with the selected timeframe.</p>
                     <p><strong className="text-amber-300">Heated:</strong> Drafted earlier now. <em>Still Elite</em> = still worth it; <em>Over-Contested</em> = WR slipped as tables fought over it.</p>
                     <p><strong className="text-emerald-300">New Discounts:</strong> Drafted later now, yet still winning above format average.</p>
                     <p><strong className="text-cyan-300">Still Underpriced:</strong> High WR, still going late (ALSA 4.5+), table hasn&apos;t adjusted yet.</p>
                   </div>
                 }
                 badge={{
-                  label: `C/U · ${MIN_CARD_GAMES}+ games`,
-                  hint: `Only commons and uncommons with at least ${MIN_CARD_GAMES} GIH games are evaluated, preventing Day-1 rare/mythic variance.`,
+                  label: `C/U · ${data?.market.minCardGames ?? MIN_CARD_GAMES}+ games`,
+                  hint: `Only commons and uncommons with at least ${data?.market.minCardGames ?? MIN_CARD_GAMES} GIH games are evaluated for this format & timeframe, preventing Day-1 rare/mythic variance.`,
                 }}
                 delay={0.08}
               >

@@ -70,18 +70,36 @@ const BASIC_LANDS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
 /** Archetypes below this share of the metagame are too noisy to rank. */
 export const MIN_META_SHARE = 0.01
 
-/** Minimum GIH games required for a common/uncommon card to appear in Market Correction / Cards Pulse. */
+/** Minimum GIH games scaled by format & time window so 3d/1w and TradDraft/early sets stay populated without small-sample noise. */
 export const MIN_CARD_GAMES = 500
+
+const MIN_GAMES_BY_WINDOW: Record<'premier' | 'trad' | 'sealed', Record<PulseTimeWindow, number>> = {
+  premier: { '3d': 150, '1w': 250, '3w': 400, 'start': 500 },
+  trad:    { '3d': 75,  '1w': 125, '3w': 200, 'start': 250 },
+  sealed:  { '3d': 50,  '1w': 75,  '3w': 100, 'start': 100 },
+}
 
 /** Minimum daily snapshots required before Draft ALSA market shifts are shown (avoids Day 1-3 noise). */
 export const MIN_MARKET_DAYS = 4
 
-/** Meaningful cumulative ALSA shift threshold scaled by time window (cumulative averages damp shorter windows). */
+/**
+ * Calibrated cumulative ALSA shift noise floor by time window.
+ * Because 17Lands card_stats are cumulative since set start, a 1-pick real pick-order shift
+ * in week 3 only moves the cumulative average by ~0.03–0.04 over 3d and ~0.08–0.14 over 1w.
+ */
 const ALSA_SHIFT_THRESHOLD: Record<PulseTimeWindow, number> = {
-  '3d': 0.15,
-  '1w': 0.25,
-  '3w': 0.40,
-  'start': 0.50,
+  '3d': 0.02,
+  '1w': 0.04,
+  '3w': 0.12,
+  'start': 0.25,
+}
+
+/** Calibrated cumulative WR drop floor to flag a Heated card as Over-Contested. */
+const OVER_CONTESTED_WR_FLOOR: Record<PulseTimeWindow, number> = {
+  '3d': -0.25,
+  '1w': -0.40,
+  '3w': -0.60,
+  'start': -0.80,
 }
 
 /** Rollup rows in archetype_stats — they aggregate other rows, never a real deck. */
@@ -339,7 +357,13 @@ export function useMetagamePulse(
 
       // ── 4. Cards pulse & Market Correction ────────────────────────────────
 
-      const minCardGames = isDraft ? MIN_CARD_GAMES : 100
+      const formatBucket =
+        activeFormat === 'PremierDraft'
+          ? 'premier'
+          : activeFormat === 'TradDraft'
+            ? 'trad'
+            : 'sealed'
+      const minCardGames = MIN_GAMES_BY_WINDOW[formatBucket][timeWindow]
 
       const cardPulseItems: CardPulseItem[] = cardsRaw
         .map((c: any) => {
@@ -432,6 +456,8 @@ export function useMetagamePulse(
       const alsaThreshold = ALSA_SHIFT_THRESHOLD[timeWindow]
       const marketReady = isDraft && historyDays >= MIN_MARKET_DAYS
 
+      const overContestedFloor = OVER_CONTESTED_WR_FLOOR[timeWindow]
+
       const heated: CardPulseItem[] = marketReady
         ? [...withAlsa]
             .filter((c) => c.alsaDelta! <= -alsaThreshold)
@@ -439,7 +465,7 @@ export function useMetagamePulse(
             .slice(0, 5)
             .map((c) => {
               let heatedTag: HeatedTag = 'priced_up'
-              if (c.wrDelta <= -0.8) heatedTag = 'over_contested'
+              if (c.wrDelta <= overContestedFloor) heatedTag = 'over_contested'
               else if (c.wr >= formatBaselineWr + 1.5) heatedTag = 'still_elite'
               return { ...c, heatedTag }
             })

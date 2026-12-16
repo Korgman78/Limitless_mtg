@@ -17,9 +17,9 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
   const days = Math.max(1, safeData.length - 1);
 
   const isAlsa = mode === 'alsa';
-  // Seuil de significativité : entre -0.1 et +0.1 est considéré comme stable
-  const isRising = isAlsa ? delta < -0.1 : delta > 0.1;
-  const isFalling = isAlsa ? delta > 0.1 : delta < -0.1;
+  // Seuil de significativité : en ALSA cumulatif (3d/1w), 0.02 pick est déjà un vrai mouvement
+  const isRising = isAlsa ? delta <= -0.015 : delta > 0.1;
+  const isFalling = isAlsa ? delta >= 0.015 : delta < -0.1;
   const isFlat = !isRising && !isFalling;
 
   const min = Math.min(...safeData);
