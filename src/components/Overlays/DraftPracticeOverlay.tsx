@@ -4,6 +4,7 @@ import {
   X, Crown, Sparkles, Target, Check, ArrowRight, RotateCcw, Shuffle,
   Eye, EyeOff, Loader2, Swords, TrendingUp, ChevronRight,
   Layers, Plus, Minus, Wand2, ChevronLeft, Users, Share2,
+  Zap, Compass, HelpCircle,
 } from 'lucide-react';
 import { FORMAT_OPTIONS } from '../../constants';
 import { getCardImage } from '../../utils/helpers';
@@ -26,6 +27,8 @@ import {
 import { suggestBasicLands, BASIC_LAND_OF, MANA_COLORS, type ManaCardMeta } from '../../utils/manabase';
 import { buildChallengeUrl, buildResultUrl, type ChallengeEntrant, type DraftChallenge } from '../../utils/draftChallenge';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { DraftDrillView } from './DraftDrillView';
+import type { DrillMode } from '../../utils/draftDrills';
 
 interface DraftPracticeOverlayProps {
   activeSet: string;
@@ -41,7 +44,8 @@ interface DraftPracticeOverlayProps {
   result?: DraftChallenge | null;
 }
 
-type Phase = 'intro' | 'drafting' | 'recap' | 'build' | 'compare';
+type Phase = 'intro' | 'drafting' | 'recap' | 'build' | 'compare' | 'drill';
+type IntroTab = 'full' | 'sprint';
 type Mode = 'blind' | 'coached';
 type WRMap = Map<string, number | null>;
 /** Decks analysés en phase compare : toi, le joueur mythic, l'ami (si défi). */
@@ -234,6 +238,8 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
   const linkPodMissing = (!!challenge || !!shared) && !sessionLoading && (sessionError || !session);
 
   const [phase, setPhase] = useState<Phase>('intro');
+  const [introTab, setIntroTab] = useState<IntroTab>('full');
+  const [drillMode, setDrillMode] = useState<DrillMode>('p1p1');
   // Un défi impose son mode : sinon le % d'accord avec le joueur mythic ne serait
   // pas comparable entre les deux amis.
   const [mode, setMode] = useState<Mode>(challenge?.mode ?? result?.mode ?? 'coached');
@@ -565,7 +571,7 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
             </span>
           )}
           {inline ? (
-            (phase !== 'intro' || activeChallenge || shared) && (
+            ((phase !== 'intro' && phase !== 'drill') || activeChallenge || shared) && (
               <button
                 type="button"
                 onClick={handleResetToLobby}
@@ -625,14 +631,54 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
               <p className="text-[11px] text-slate-600 max-w-sm">They are seeded daily by the ETL (the 10 best-ranked Mythic trophy drafts per format).</p>
             </motion.div>
 
+          /* ============================================ KEY PICK SPRINT DRILL */
+          ) : phase === 'drill' ? (
+            <motion.div key="drill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="absolute inset-0">
+              <DraftDrillView
+                key={activeSet}
+                activeSet={activeSet}
+                sessions={sessions}
+                initialMode={drillMode}
+                onBackToLobby={() => { haptics.light(); setPhase('intro'); }}
+              />
+            </motion.div>
+
           /* ============================================ INTRO */
           ) : phase === 'intro' ? (
             <motion.div key="intro" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-              className="absolute inset-0 overflow-y-auto flex items-center justify-center p-6">
+              className="absolute inset-0 overflow-y-auto flex items-center justify-center p-4 sm:p-6">
               <div className="w-full max-w-lg">
-                <div className="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-b from-slate-900/80 to-slate-950 p-7 md:p-9 shadow-2xl">
+                <div className="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-b from-slate-900/80 to-slate-950 p-6 md:p-8 shadow-2xl">
                   <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-indigo-600/15 blur-3xl" />
                   <div className="relative text-center">
+                    {!friend && (
+                      <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950/80 p-1 mb-5">
+                        <button
+                          type="button"
+                          onClick={() => { haptics.selection(); setIntroTab('full'); }}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-black transition-all ${
+                            introTab === 'full'
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Swords size={12} /> Full Draft
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { haptics.selection(); setIntroTab('sprint'); }}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-black transition-all ${
+                            introTab === 'sprint'
+                              ? 'bg-emerald-600 text-white shadow-sm'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Zap size={12} /> Key Pick Sprint
+                        </button>
+                      </div>
+                    )}
+
                     {friend && (
                       <div className={`mb-5 rounded-2xl border px-4 py-3 ${friendReady ? 'border-fuchsia-500/40 bg-fuchsia-500/[0.08]' : 'border-amber-500/40 bg-amber-500/[0.08]'}`}>
                         <p className="flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-fuchsia-200">
@@ -650,50 +696,122 @@ export const DraftPracticeOverlay: React.FC<DraftPracticeOverlayProps> = ({ acti
                         )}
                       </div>
                     )}
-                    <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
-                      Draft like a mythic player
-                    </h3>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500 mt-2">Trophy decks only</p>
-                    <p className="text-[12px] text-slate-400 mt-3 leading-relaxed max-w-sm mx-auto">
-                      Replay the exact packs this player faced on their trophy run. Pick blind, then see — card by card — where you matched the player and where you diverged.
-                    </p>
 
-                    {meta && (
-                      <div className="flex items-center justify-center gap-3 mt-5 text-slate-400">
-                        {/* Pas d'icônes de couleur ici : ne pas révéler ce que le joueur a drafté (mode blind). */}
-                        <span className="text-[11px] font-bold">{rankLabel}{meta?.wins != null ? ` · ${meta.wins}-${meta.losses ?? 0}` : ''}</span>
-                      </div>
-                    )}
+                    {(!friend && introTab === 'sprint') ? (
+                      <>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
+                            Key Pick Sprint
+                          </h3>
+                          <Tooltip tapToOpen content={
+                            <div className="max-w-[260px] text-[10px] leading-relaxed text-left space-y-1">
+                              <p><strong className="text-white">2-minute high-leverage reps:</strong> Skip the routine filler picks and drill up to 10 tough Pack 1 decisions from real Mythic trophy pods.</p>
+                              <p>Each reveal compares <strong>your pick</strong>, the <strong>Mythic reference</strong>, raw <strong>GIH WR</strong>, <strong>ALSA</strong>, and <strong>FLEX/NICHE</strong> tags — with no arbitrary right/wrong grade.</p>
+                            </div>
+                          }>
+                            <button type="button" aria-label="About Key Pick Sprint" className="p-0.5 -m-0.5 text-slate-500 hover:text-slate-200 cursor-help shrink-0">
+                              <HelpCircle size={16} />
+                            </button>
+                          </Tooltip>
+                        </div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400/80 mt-2">
+                          10 high-leverage spots · ~2 min
+                        </p>
+                        <p className="text-[12px] text-slate-400 mt-3 leading-relaxed max-w-sm mx-auto">
+                          Practice the hardest Pack 1 decisions from {sessions.length} real Mythic trophy pods, curated to filter out trivial autopicks.
+                        </p>
 
-                    {/* mode toggle — verrouillé sur le mode du défi pour que la
-                        comparaison entre les deux amis reste à armes égales. */}
-                    <div className="mt-7 grid grid-cols-2 gap-2">
-                      {([
-                        { id: 'coached' as Mode, Icon: Eye, t: 'Coached', d: "Reveal the player's pick after each choice" },
-                        { id: 'blind' as Mode, Icon: EyeOff, t: 'Blind', d: 'Full recap only at the end' },
-                      ]).map(({ id, Icon, t, d }) => (
-                        <button key={id} disabled={!!friend} onClick={() => { haptics.selection(); setMode(id); }}
-                          className={`text-left p-3 rounded-xl border transition-all ${mode === id ? 'bg-indigo-600/20 border-indigo-400/50' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'} ${friend && mode !== id ? 'opacity-30' : ''} ${friend ? 'cursor-default' : ''}`}>
-                          <div className={`flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide ${mode === id ? 'text-indigo-200' : 'text-slate-300'}`}>
-                            <Icon size={13} /> {t}
-                          </div>
-                          <p className="text-[10px] text-slate-500 mt-1 leading-snug">{d}</p>
+                        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                          {([
+                            {
+                              id: 'p1p1' as DrillMode,
+                              Icon: Zap,
+                              t: 'Tough Openers (P1P1)',
+                              d: 'Close Pack 1 Pick 1s — obvious A+ bombs filtered out so every pick is a real decision.',
+                            },
+                            {
+                              id: 'signals' as DrillMode,
+                              Icon: Compass,
+                              t: 'Read the Signals (P1P5–8)',
+                              d: 'See the seat’s first picks, spot late ALSA signals, and weigh staying open vs pivoting.',
+                            },
+                          ]).map(({ id, Icon, t, d }) => (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => { haptics.selection(); setDrillMode(id); }}
+                              className={`p-3.5 rounded-xl border transition-all ${
+                                drillMode === id
+                                  ? 'bg-emerald-600/20 border-emerald-400/50'
+                                  : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                              }`}
+                            >
+                              <div className={`flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide ${
+                                drillMode === id ? 'text-emerald-200' : 'text-slate-300'
+                              }`}>
+                                <Icon size={13} /> {t}
+                              </div>
+                              <p className="text-[10px] text-slate-400 mt-1.5 leading-snug">{d}</p>
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => { haptics.medium(); setPhase('drill'); }}
+                          className="mt-6 w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-emerald-900/40 transition-all"
+                        >
+                          <Zap size={16} /> Start Key Pick Sprint
                         </button>
-                      ))}
-                    </div>
-                    {friend && (
-                      <p className="text-[9px] text-slate-600 mt-2 uppercase tracking-widest font-bold">Mode set by the challenge</p>
-                    )}
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
+                          Draft like a mythic player
+                        </h3>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500 mt-2">Trophy decks only</p>
+                        <p className="text-[12px] text-slate-400 mt-3 leading-relaxed max-w-sm mx-auto">
+                          Replay the exact packs this player faced on their trophy run. Pick blind, then see — card by card — where you matched the player and where you diverged.
+                        </p>
 
-                    <button onClick={start}
-                      className="mt-6 w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-indigo-900/40 transition-all">
-                      <Swords size={16} /> {friend ? 'Accept the challenge' : 'Start drafting'}
-                    </button>
-                    {!friend && (
-                      <button onClick={shuffleOpponent} disabled={sessions.length < 2}
-                        className="mt-2.5 w-full flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500 hover:text-slate-300 disabled:opacity-30 transition-colors">
-                        <Shuffle size={12} /> Another opponent ({sessions.length} available)
-                      </button>
+                        {meta && (
+                          <div className="flex items-center justify-center gap-3 mt-5 text-slate-400">
+                            {/* Pas d'icônes de couleur ici : ne pas révéler ce que le joueur a drafté (mode blind). */}
+                            <span className="text-[11px] font-bold">{rankLabel}{meta?.wins != null ? ` · ${meta.wins}-${meta.losses ?? 0}` : ''}</span>
+                          </div>
+                        )}
+
+                        {/* mode toggle — verrouillé sur le mode du défi pour que la
+                            comparaison entre les deux amis reste à armes égales. */}
+                        <div className="mt-7 grid grid-cols-2 gap-2">
+                          {([
+                            { id: 'coached' as Mode, Icon: Eye, t: 'Coached', d: "Reveal the player's pick after each choice" },
+                            { id: 'blind' as Mode, Icon: EyeOff, t: 'Blind', d: 'Full recap only at the end' },
+                          ]).map(({ id, Icon, t, d }) => (
+                            <button key={id} disabled={!!friend} onClick={() => { haptics.selection(); setMode(id); }}
+                              className={`text-left p-3 rounded-xl border transition-all ${mode === id ? 'bg-indigo-600/20 border-indigo-400/50' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'} ${friend && mode !== id ? 'opacity-30' : ''} ${friend ? 'cursor-default' : ''}`}>
+                              <div className={`flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide ${mode === id ? 'text-indigo-200' : 'text-slate-300'}`}>
+                                <Icon size={13} /> {t}
+                              </div>
+                              <p className="text-[10px] text-slate-500 mt-1 leading-snug">{d}</p>
+                            </button>
+                          ))}
+                        </div>
+                        {friend && (
+                          <p className="text-[9px] text-slate-600 mt-2 uppercase tracking-widest font-bold">Mode set by the challenge</p>
+                        )}
+
+                        <button onClick={start}
+                          className="mt-6 w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-indigo-900/40 transition-all">
+                          <Swords size={16} /> {friend ? 'Accept the challenge' : 'Start drafting'}
+                        </button>
+                        {!friend && (
+                          <button onClick={shuffleOpponent} disabled={sessions.length < 2}
+                            className="mt-2.5 w-full flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500 hover:text-slate-300 disabled:opacity-30 transition-colors">
+                            <Shuffle size={12} /> Another opponent ({sessions.length} available)
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

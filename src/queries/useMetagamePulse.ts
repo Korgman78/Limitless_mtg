@@ -14,6 +14,8 @@ export interface ArchetypePulseItem {
   history: number[]
 }
 
+export type HeatedTag = 'over_contested' | 'still_elite' | 'priced_up'
+
 export interface CardPulseItem {
   name: string
   rarity: string
@@ -23,6 +25,10 @@ export interface CardPulseItem {
   alsa: number | null
   alsaDelta: number | null
   wrHistory: number[]
+  alsaHistory: number[]
+  imgCount: number
+  /** Contextual label for the Heated bucket (Draft Market Correction). */
+  heatedTag?: HeatedTag
 }
 
 export interface TrophyPulseItem {
@@ -39,6 +45,20 @@ export interface MetagamePulseData {
     risingByAlsa: CardPulseItem[]
     fallingByAlsa: CardPulseItem[]
   }
+  market: {
+    /** Picked noticeably earlier now (ΔALSA <= -threshold), tagged Still Elite vs Over-Contested. */
+    heated: CardPulseItem[]
+    /** Picked noticeably later now (ΔALSA >= +threshold) while still winning >= format average. */
+    discounts: CardPulseItem[]
+    /** High WR (>= baseline + 1.8pp), still late (ALSA >= 4.5), and table hasn't moved up yet. */
+    underpriced: CardPulseItem[]
+    /** True when enough daily history points exist (>= 4) to read market pricing shifts. */
+    ready: boolean
+    historyDays: number
+    formatBaselineWr: number
+    alsaThreshold: number
+    minCardGames: number
+  }
   trophyMovers: { gaining: TrophyPulseItem[]; losing: TrophyPulseItem[] }
   sampleSize: { trophyDecks: number; totalGames: number }
 }
@@ -49,6 +69,20 @@ const BASIC_LANDS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
 
 /** Archetypes below this share of the metagame are too noisy to rank. */
 export const MIN_META_SHARE = 0.01
+
+/** Minimum GIH games required for a common/uncommon card to appear in Market Correction / Cards Pulse. */
+export const MIN_CARD_GAMES = 500
+
+/** Minimum daily snapshots required before Draft ALSA market shifts are shown (avoids Day 1-3 noise). */
+export const MIN_MARKET_DAYS = 4
+
+/** Meaningful cumulative ALSA shift threshold scaled by time window (cumulative averages damp shorter windows). */
+const ALSA_SHIFT_THRESHOLD: Record<PulseTimeWindow, number> = {
+  '3d': 0.15,
+  '1w': 0.25,
+  '3w': 0.40,
+  'start': 0.50,
+}
 
 /** Rollup rows in archetype_stats — they aggregate other rows, never a real deck. */
 const AGGREGATE_ARCHETYPES = [
@@ -218,7 +252,7 @@ export function useMetagamePulse(
           fetchQueryData(
             supabase
               .from('card_stats')
-              .select('card_name, rarity, colors, gih_wr, win_rate_history, alsa, alsa_history, initial_wr, initial_alsa')
+              .select('card_name, rarity, colors, gih_wr, win_rate_history, alsa, alsa_history, initial_wr, initial_alsa, img_count')
               .eq('set_code', activeSet)
               .eq('format', activeFormat)
               .eq('filter_context', 'Global')
@@ -255,6 +289,9 @@ export function useMetagamePulse(
           !AGGREGATE_ARCHETYPES.includes(a.archetype_name),
       )
 
+      const sliceWindow = (h: number[]) =>
+        lookback === Infinity ? h : h.slice(-(lookback + 1))
+
       const archetypePulseItems: ArchetypePulseItem[] = validArchetypes
         .map((a: any) => {
           // Drop archetypes below MIN_META_SHARE of the metagame
@@ -285,7 +322,7 @@ export function useMetagamePulse(
             colors: a.colors,
             wr: Math.round(wr * 100) / 100,
             wrDelta,
-            history,
+            history: sliceWindow(history),
           }
         })
         .filter(Boolean) as ArchetypePulseItem[]
@@ -300,12 +337,16 @@ export function useMetagamePulse(
         .sort((a, b) => a.wrDelta - b.wrDelta)
         .slice(0, 3)
 
-      // ── 4. Cards pulse ────────────────────────────────────────────────────
+      // ── 4. Cards pulse & Market Correction ────────────────────────────────
+
+      const minCardGames = isDraft ? MIN_CARD_GAMES : 100
 
       const cardPulseItems: CardPulseItem[] = cardsRaw
         .map((c: any) => {
           const wr = c.gih_wr
           if (!wr || wr <= 0) return null
+          const imgCount = Number(c.img_count || 0)
+          if (imgCount < minCardGames) return null
 
           const wrHistory: number[] = c.win_rate_history || []
           const alsaHistory: number[] = c.alsa_history || []
@@ -350,7 +391,9 @@ export function useMetagamePulse(
             wrDelta,
             alsa: isDraft ? c.alsa : null,
             alsaDelta,
-            wrHistory,
+            wrHistory: sliceWindow(wrHistory),
+            alsaHistory: sliceWindow(alsaHistory),
+            imgCount,
           }
         })
         .filter(Boolean) as CardPulseItem[]
@@ -366,16 +409,63 @@ export function useMetagamePulse(
         .slice(0, 5)
 
       // For ALSA: lower = picked earlier = positive signal → rising = negative alsaDelta
-      const withAlsa = cardPulseItems.filter((c) => c.alsaDelta != null)
+      const withAlsa = cardPulseItems.filter((c) => c.alsaDelta != null && c.alsa != null)
       const risingByAlsa = [...withAlsa]
-        .filter((c) => c.alsaDelta! < 0) // picked earlier = rising
-        .sort((a, b) => a.alsaDelta! - b.alsaDelta!) // most negative first
+        .filter((c) => c.alsaDelta! < 0)
+        .sort((a, b) => a.alsaDelta! - b.alsaDelta!)
         .slice(0, 5)
 
       const fallingByAlsa = [...withAlsa]
-        .filter((c) => c.alsaDelta! > 0) // picked later = falling
+        .filter((c) => c.alsaDelta! > 0)
         .sort((a, b) => b.alsaDelta! - a.alsaDelta!)
         .slice(0, 5)
+
+      // Format baseline WR (All Decks WR, or mean of eligible C/U cards as fallback)
+      const formatBaselineWr =
+        allDecksRow?.win_rate && allDecksRow.win_rate > 0
+          ? Math.round(allDecksRow.win_rate * 100) / 100
+          : cardPulseItems.length > 0
+            ? Math.round((cardPulseItems.reduce((s, c) => s + c.wr, 0) / cardPulseItems.length) * 100) / 100
+            : 55.0
+
+      const historyDays = cardsRaw.reduce((m: number, c: any) => Math.max(m, (c.alsa_history || []).length), 0)
+      const alsaThreshold = ALSA_SHIFT_THRESHOLD[timeWindow]
+      const marketReady = isDraft && historyDays >= MIN_MARKET_DAYS
+
+      const heated: CardPulseItem[] = marketReady
+        ? [...withAlsa]
+            .filter((c) => c.alsaDelta! <= -alsaThreshold)
+            .sort((a, b) => a.alsaDelta! - b.alsaDelta!)
+            .slice(0, 5)
+            .map((c) => {
+              let heatedTag: HeatedTag = 'priced_up'
+              if (c.wrDelta <= -0.8) heatedTag = 'over_contested'
+              else if (c.wr >= formatBaselineWr + 1.5) heatedTag = 'still_elite'
+              return { ...c, heatedTag }
+            })
+        : []
+
+      const discounts: CardPulseItem[] = marketReady
+        ? [...withAlsa]
+            .filter((c) => c.alsaDelta! >= alsaThreshold && c.wr >= formatBaselineWr)
+            .sort((a, b) => (b.alsaDelta! + (b.wr - formatBaselineWr) * 0.15) - (a.alsaDelta! + (a.wr - formatBaselineWr) * 0.15))
+            .slice(0, 5)
+        : []
+
+      const discountNames = new Set(discounts.map((d) => d.name))
+      const underpriced: CardPulseItem[] = marketReady
+        ? [...withAlsa]
+            .filter(
+              (c) =>
+                !discountNames.has(c.name) &&
+                c.wr >= formatBaselineWr + 1.8 &&
+                c.alsa! >= 4.5 &&
+                c.alsaDelta! > -alsaThreshold &&
+                c.alsaDelta! < alsaThreshold,
+            )
+            .sort((a, b) => (b.wr - formatBaselineWr) + (b.alsa! - 4.5) * 0.6 - ((a.wr - formatBaselineWr) + (a.alsa! - 4.5) * 0.6))
+            .slice(0, 5)
+        : []
 
       // ── 5. Trophy decks pulse ─────────────────────────────────────────────
 
@@ -408,6 +498,16 @@ export function useMetagamePulse(
       return {
         archetypes: { rising: sortedArchRising, falling: sortedArchFalling },
         cards: { risingByWr, fallingByWr, risingByAlsa, fallingByAlsa },
+        market: {
+          heated,
+          discounts,
+          underpriced,
+          ready: marketReady,
+          historyDays,
+          formatBaselineWr,
+          alsaThreshold,
+          minCardGames,
+        },
         trophyMovers: { gaining: trophyGaining, losing: trophyLosing },
         sampleSize: {
           trophyDecks: currentTrophies.length,

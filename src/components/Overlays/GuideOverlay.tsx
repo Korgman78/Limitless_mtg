@@ -46,7 +46,7 @@ const SECTIONS: GuideSection[] = [
     doItems: [
       { b: 'Switch deck type', t: ' between Two colours, + splash, Three colours or more.' },
       { b: 'Open Archetype Analysis', t: ' — click any archetype for its dashboard: win rate, meta share and 14-day trend, plus its best Commons & Uncommons, Hidden Gems (strong cards that go surprisingly late) and Traps (popular cards that underperform in this pairing).' },
-      { b: 'Open Metagame Pulse', t: ' (the Live button) to see what’s rising or falling over the last 3 days → since release.' },
+      { b: 'Open Metagame Pulse', t: ' (the Live button) to track rising/falling archetypes, Draft Market Correction (Heated — Still Elite vs Over-Contested — New Discounts, and Still Underpriced C/Us with ALSA demand sparklines), and rolling Trophy Deck shifts over 3 days → since release.' },
       { b: 'Dig into the Blueprint', t: ' — switch between By Rarity, By Colour, By CMC (aggro vs late-game tempo) and Removal (non-land removal quality & ALSA by colour), or compare balance across sets.' },
     ],
     proTip: 'The little sparkline next to each archetype is its win-rate trend — a line tilting up means the deck is gaining steam this week.',
@@ -156,7 +156,8 @@ const SECTIONS: GuideSection[] = [
       { b: 'Deck showdown', t: ' — build your 40-card deck with auto-suggested basics, then score it against the archetype skeleton side by side with the Mythic deck.' },
     ],
     doItems: [
-      { b: 'Choose Blind or Coached mode', t: ' — draft without hints or reveal the pro pick and win rates after every pick.' },
+      { b: 'Key Pick Sprint (10 spots)', t: ' — a 2-minute high-leverage drill with two curated modes: Tough Openers (close P1P1s with trivial bombs removed) and Read the Signals (P1P5–P1P8 with the seat’s first picks shown, late ALSA signals, and multi-signal coach reveals).' },
+      { b: 'Choose Blind or Coached mode', t: ' — in Full Draft, draft without hints or reveal the pro pick and win rates after every pick.' },
       { b: 'Challenge a friend', t: ' — send a Challenge link to let a friend redraft the exact same pod blind before comparing picks and decks.' },
       { b: 'Share your result', t: ' — send a read-only Result link straight to the final comparison screen. Everything travels in the URL, nothing is stored.' },
     ],

@@ -7,12 +7,21 @@ interface TooltipProps {
   content: ReactNode;
   position?: 'top' | 'left' | 'bottom'; // Position relative to trigger
   enabled?: boolean; // If false, renders children without tooltip
+  /** When true, clicking/tapping toggles the tooltip open (ideal for `?` help icons on touch devices). */
+  tapToOpen?: boolean;
 }
 
 const LONG_PRESS_DELAY = 350; // ms before showing tooltip on mobile
 
-export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: positionProp = 'top', enabled = true }) => {
+export const Tooltip: React.FC<TooltipProps> = ({
+  children,
+  content,
+  position: positionProp = 'top',
+  enabled = true,
+  tapToOpen = false,
+}) => {
   const [isVisible, setIsVisible] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const [placement, setPlacement] = useState<'top' | 'bottom' | 'left'>('top');
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -22,9 +31,34 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
   const longPressTimerRef = useRef<number | null>(null);
   const isLongPressRef = useRef(false);
 
+  // Dismiss pinned tap-to-open tooltip on outside click/touch or Escape
+  useEffect(() => {
+    if (!pinned) return;
+    const onOutside = (e: MouseEvent | TouchEvent) => {
+      if (triggerRef.current && triggerRef.current.contains(e.target as Node)) return;
+      setPinned(false);
+      setIsVisible(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPinned(false);
+        setIsVisible(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('touchstart', onOutside);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pinned]);
+
   useEffect(() => {
     if (!enabled) {
       setIsVisible(false);
+      setPinned(false);
       return;
     }
     if (isVisible && triggerRef.current) {
@@ -132,15 +166,24 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
     }
   }, []);
 
-  // Click handler - only stop propagation if it was a long press
+  // Click handler - supports tapToOpen for `?` help icons and blocks propagation on long press
   const handleClick = useCallback((e: React.MouseEvent) => {
+    if (tapToOpen) {
+      e.stopPropagation();
+      setPinned((prev) => {
+        const next = !prev;
+        setIsVisible(next);
+        return next;
+      });
+      return;
+    }
     if (isLongPressRef.current) {
       e.stopPropagation();
       e.preventDefault();
     }
     // Reset for next interaction
     isLongPressRef.current = false;
-  }, []);
+  }, [tapToOpen]);
 
   if (!enabled) {
     return <>{children}</>;
@@ -153,12 +196,12 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
         className="inline-flex"
         onClick={handleClick}
         onMouseEnter={() => setIsVisible(true)}
-        onMouseLeave={() => setIsVisible(false)}
+        onMouseLeave={() => { if (!pinned) setIsVisible(false); }}
         onFocus={() => setIsVisible(true)}
-        onBlur={() => setIsVisible(false)}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchMove}
+        onBlur={() => { if (!pinned) setIsVisible(false); }}
+        onTouchStart={tapToOpen ? undefined : handleTouchStart}
+        onTouchEnd={tapToOpen ? undefined : handleTouchEnd}
+        onTouchMove={tapToOpen ? undefined : handleTouchMove}
       >
         {children}
       </div>
@@ -173,7 +216,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, position: p
               transition={{ duration: 0.1 }}
               style={getTooltipStyle()}
             >
-              <div ref={bubbleRef} className="max-w-[min(20rem,calc(100vw-1rem))] bg-slate-800/95 backdrop-blur-md border border-slate-700/50 rounded-lg px-3 py-2 shadow-xl shadow-black/40 text-slate-200">
+              <div ref={bubbleRef} className="max-w-[min(20rem,calc(100vw-1rem))] bg-slate-950 border border-slate-600/80 rounded-lg px-3 py-2 shadow-2xl shadow-black/80 text-slate-200">
                 {content}
               </div>
             </motion.div>

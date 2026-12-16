@@ -38,6 +38,8 @@ export const queryKeys = {
     ['draftPracticeList', set, format] as const,
   draftPractice: (aggregateId: string) =>
     ['draftPractice', aggregateId] as const,
+  draftDrillPool: (set: string, format: string, seed: number) =>
+    ['draftDrillPool', set, format, seed] as const,
   formatSynergies: (set: string, format: string) =>
     ['formatSynergies', set, format] as const,
   topFormatSynergies: (set: string, format: string, limit: number) =>

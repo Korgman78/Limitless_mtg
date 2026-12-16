@@ -3,28 +3,30 @@ import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { SparklineProps } from '../../types';
 import { Tooltip } from '../Common/Tooltip';
 
-export const Sparkline: React.FC<SparklineProps & { width?: number; height?: number }> = ({
+export const Sparkline: React.FC<SparklineProps & { width?: number; height?: number; mode?: 'wr' | 'alsa' }> = ({
   data,
   width = 40,
-  height = 20
+  height = 20,
+  mode = 'wr',
 }) => {
   const safeData: number[] = (data && data.length > 0) ? data : [0, 0];
 
   const first = safeData[0];
   const last = safeData[safeData.length - 1];
   const delta = last - first;
-  const days = safeData.length;
+  const days = Math.max(1, safeData.length - 1);
 
+  const isAlsa = mode === 'alsa';
   // Seuil de significativité : entre -0.1 et +0.1 est considéré comme stable
-  const isRising = delta > 0.1;
-  const isFalling = delta < -0.1;
+  const isRising = isAlsa ? delta < -0.1 : delta > 0.1;
+  const isFalling = isAlsa ? delta > 0.1 : delta < -0.1;
   const isFlat = !isRising && !isFalling;
 
   const min = Math.min(...safeData);
   const max = Math.max(...safeData);
   const range = max - min || 1;
 
-  // Calculer les points de la ligne
+  // Calculer les points de la ligne (en mode ALSA, un pick plus tôt = plus haut = demande en hausse)
   const pointsData = useMemo(() => {
     if (isFlat) {
       return [
@@ -34,9 +36,11 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
     }
     return safeData.map((d: number, i: number) => ({
       x: (i / ((safeData.length - 1) || 1)) * width,
-      y: height - ((d - min) / range) * height
+      y: isAlsa
+        ? ((d - min) / range) * height
+        : height - ((d - min) / range) * height,
     }));
-  }, [safeData, width, height, min, range, isFlat]);
+  }, [safeData, width, height, min, range, isFlat, isAlsa]);
 
   const points = pointsData.map(p => `${p.x},${p.y}`).join(' ');
 
@@ -49,9 +53,12 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
   // Position du dernier point
   const lastPoint = pointsData[pointsData.length - 1];
 
-  const colorClass = isRising ? 'text-emerald-400' : isFalling ? 'text-red-400' : 'text-slate-400';
-  const strokeColor = isRising ? '#10b981' : isFalling ? '#ef4444' : '#64748b';
-  const glowColor = isRising ? '#10b981' : isFalling ? '#ef4444' : '#64748b';
+  const colorClass = isAlsa
+    ? (isRising ? 'text-amber-400' : isFalling ? 'text-emerald-400' : 'text-slate-400')
+    : (isRising ? 'text-emerald-400' : isFalling ? 'text-red-400' : 'text-slate-400');
+  const strokeColor = isAlsa
+    ? (isRising ? '#f59e0b' : isFalling ? '#10b981' : '#64748b')
+    : (isRising ? '#10b981' : isFalling ? '#ef4444' : '#64748b');
   const Icon = isRising ? TrendingUp : isFalling ? TrendingDown : Minus;
 
   // ID unique pour le gradient (évite les conflits si plusieurs sparklines)
@@ -59,7 +66,22 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
   const gradientId = `sparkline-gradient-${uid}`;
   const glowId = `sparkline-glow-${uid}`;
 
-  const tooltipContent = (
+  const tooltipContent = isAlsa ? (
+    <div className="flex flex-col items-center gap-1 whitespace-nowrap">
+      <div className="flex items-center gap-1.5">
+        <Icon size={12} className={colorClass} />
+        <span className={`text-xs font-black ${colorClass}`}>
+          {isFlat ? 'Flat ALSA' : `${Math.abs(delta).toFixed(2)} ${isRising ? 'earlier' : 'later'}`}
+        </span>
+      </div>
+      <div className="text-[10px] text-slate-400">
+        ALSA {first.toFixed(1)} → {last.toFixed(1)}
+      </div>
+      <div className="text-[9px] text-slate-500 uppercase tracking-wider">
+        Cumulative · {days}d
+      </div>
+    </div>
+  ) : (
     <div className="flex flex-col items-center gap-1 whitespace-nowrap">
       <div className="flex items-center gap-1.5">
         <Icon size={12} className={colorClass} />
@@ -128,10 +150,10 @@ export const Sparkline: React.FC<SparklineProps & { width?: number; height?: num
   );
 
   return (
-    <Tooltip content={tooltipContent}>
+    <Tooltip content={tooltipContent} tapToOpen>
       <div
-        className="relative flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity cursor-help"
-        style={{ width, height, padding: 8 }}
+        className="relative flex items-center justify-center opacity-85 hover:opacity-100 transition-opacity cursor-help"
+        style={{ width: width + 8, height: height + 8, padding: 4 }}
       >
         {svgElement}
       </div>

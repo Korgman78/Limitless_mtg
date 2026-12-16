@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../supabase'
 import { queryKeys } from './keys'
@@ -198,5 +199,80 @@ export function useDraftPracticeSession(aggregateId: string | null) {
     },
     enabled: !!aggregateId,
     staleTime: 30 * 60_000,
+  })
+}
+
+export interface DraftDrillCandidate extends DraftSessionMeta {
+  /** Pack 1 picks 1..8 only (0-indexed pack === 0, pick <= 7) to keep payload & memory tiny. */
+  pack1Picks: DraftPick[]
+}
+
+/** Deterministic PRNG (mulberry32) so a sprint seed picks a reproducible batch of drafts. */
+function seededShuffle<T>(arr: T[], seed: number): T[] {
+  const out = arr.slice()
+  let s = (seed | 0) || 1
+  const next = () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+const DRILL_BATCH_SIZE = 28
+
+/**
+ * Fetches a lightweight batch of up to 28 Mythic trophy drafts (omitting `cardlist`)
+ * and keeps only Pack 1 picks 1..8 (`pack === 0 && pick <= 7`) to power Key Pick Drills
+ * (P1P1 Tough Openers and P1P5-P1P8 Read the Signals).
+ */
+export function useDraftDrillPool(
+  activeSet: string,
+  activeFormat: string,
+  sessions: DraftSessionMeta[],
+  seed: number,
+  enabled: boolean,
+) {
+  const ids = useMemo(
+    () => (sessions.length > 0 ? seededShuffle(sessions, seed).slice(0, DRILL_BATCH_SIZE).map((s) => s.aggregate_id) : []),
+    [sessions, seed],
+  )
+
+  return useQuery({
+    queryKey: [...queryKeys.draftDrillPool(activeSet, activeFormat, seed), sessions.length],
+    queryFn: async (): Promise<DraftDrillCandidate[]> => {
+      if (!activeSet || ids.length === 0) return []
+      const { data, error } = await supabase
+        .from('trophy_draft_picks')
+        .select('aggregate_id, colors, rank, mythic_rank, mythic_pct, wins, losses, picks')
+        .in('aggregate_id', ids)
+      if (error) throw error
+      const rows = (data || []) as Array<DraftSessionMeta & { picks: DraftPick[] | null }>
+      return rows
+        .map((row) => {
+          const pack1Picks = ((row.picks as DraftPick[]) || [])
+            .filter((p) => p.pack === 0 && p.pick <= 7 && Array.isArray(p.options) && p.options.length >= 2)
+            .sort((a, b) => a.pick - b.pick)
+          return {
+            aggregate_id: row.aggregate_id,
+            colors: row.colors,
+            rank: row.rank,
+            mythic_rank: row.mythic_rank,
+            mythic_pct: row.mythic_pct,
+            wins: row.wins,
+            losses: row.losses,
+            pack1Picks,
+          }
+        })
+        .filter((d) => d.pack1Picks.length > 0)
+    },
+    enabled: enabled && !!activeSet && ids.length > 0,
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
   })
 }

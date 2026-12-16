@@ -1,12 +1,27 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { TrendingUp, TrendingDown, Trophy, Activity, Layers, BarChart3 } from 'lucide-react'
-import { useMetagamePulse, MIN_META_SHARE, type PulseTimeWindow, type ArchetypePulseItem, type CardPulseItem, type TrophyPulseItem } from '../../../queries/useMetagamePulse'
+import { motion } from 'framer-motion'
+import {
+  TrendingUp, TrendingDown, Trophy, Activity, Layers, BarChart3,
+  HelpCircle, Flame, Tag, Gem, Clock,
+} from 'lucide-react'
+import {
+  useMetagamePulse, MIN_META_SHARE, MIN_CARD_GAMES, MIN_MARKET_DAYS,
+  type PulseTimeWindow, type ArchetypePulseItem, type CardPulseItem, type TrophyPulseItem, type HeatedTag,
+} from '../../../queries/useMetagamePulse'
 import { ManaIcons } from '../../Common/ManaIcons'
 import { Sparkline } from '../../Charts/Sparkline'
 import { getCardImage } from '../../../utils/helpers'
 import CardImage from '../../Common/CardImage'
 import { Tooltip } from '../../Common/Tooltip'
+
+type MarketBucket = 'heated' | 'discounts' | 'underpriced'
+
+const TIME_WINDOW_PHRASE: Record<PulseTimeWindow, string> = {
+  '3d': '3 days ago',
+  '1w': '1 week ago',
+  '3w': '3 weeks ago',
+  'start': 'set launch',
+}
 
 // ── Time filter ─────────────────────────────────────────────────────────────
 
@@ -119,10 +134,11 @@ const PulseSection: React.FC<{
   icon: React.ReactNode
   title: string
   subtitle: string
+  helpContent?: React.ReactNode
   children: React.ReactNode
   delay?: number
   badge?: { label: string; hint: string }
-}> = ({ icon, title, subtitle, children, delay = 0, badge }) => (
+}> = ({ icon, title, subtitle, helpContent, children, delay = 0, badge }) => (
   <motion.div
     initial={{ opacity: 0, y: 16 }}
     animate={{ opacity: 1, y: 0 }}
@@ -130,21 +146,28 @@ const PulseSection: React.FC<{
     className="space-y-3"
   >
     <div className="flex items-center gap-2.5">
-      <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
+      <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 shrink-0">
         {icon}
       </div>
-      <div>
-        <div className="flex items-center gap-1.5">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <h3 className="text-sm font-bold text-white">{title}</h3>
+          {helpContent && (
+            <Tooltip content={helpContent} tapToOpen>
+              <button type="button" aria-label={`About ${title}`} className="p-0.5 -m-0.5 text-slate-500 hover:text-slate-200 cursor-help transition-colors shrink-0">
+                <HelpCircle size={13} />
+              </button>
+            </Tooltip>
+          )}
           {badge && (
-            <Tooltip content={<span className="text-[10px]">{badge.hint}</span>}>
-              <span className="px-1.5 py-px rounded border border-slate-700/60 bg-slate-800/60 text-[9px] font-semibold text-slate-500 cursor-help whitespace-nowrap">
+            <Tooltip content={<span className="text-[10px]">{badge.hint}</span>} tapToOpen>
+              <span className="px-1.5 py-px rounded border border-slate-700/60 bg-slate-800/60 text-[9px] font-semibold text-slate-400 cursor-help whitespace-nowrap">
                 {badge.label}
               </span>
             </Tooltip>
           )}
         </div>
-        <p className="text-[10px] text-slate-500">{subtitle}</p>
+        <p className="text-[11px] text-slate-400">{subtitle}</p>
       </div>
     </div>
     {children}
@@ -204,10 +227,10 @@ const ArchetypeCard: React.FC<{ item: ArchetypePulseItem; index: number; directi
 
       <div className="flex items-center justify-between gap-1">
         <span className="text-sm md:text-lg font-black text-white tabular-nums">{item.wr.toFixed(1)}%</span>
-        <span className={`inline-flex items-center gap-0.5 px-1 md:px-1.5 py-0.5 rounded-md text-[9px] md:text-xs font-bold ${deltaBg} ${deltaColor}`}>
+        <span className={`inline-flex items-center gap-0.5 px-1 md:px-1.5 py-0.5 rounded-md text-[9px] md:text-xs font-bold whitespace-nowrap ${deltaBg} ${deltaColor}`}>
           {isRising ? <TrendingUp size={8} className="md:hidden" /> : <TrendingDown size={8} className="md:hidden" />}
           {isRising ? <TrendingUp size={10} className="hidden md:block" /> : <TrendingDown size={10} className="hidden md:block" />}
-          {item.wrDelta >= 0 ? '+' : ''}{item.wrDelta.toFixed(1)}
+          {item.wrDelta >= 0 ? '+' : ''}{item.wrDelta.toFixed(1)} pts
         </span>
       </div>
 
@@ -223,9 +246,164 @@ const ArchetypeCard: React.FC<{ item: ArchetypePulseItem; index: number; directi
 // ── Card item (bigger) ─────────────────────────────────────────────────────
 
 const DELTA_TOOLTIPS = {
-  wr: 'Win rate change (percentage points) over the selected period',
-  alsa: 'Average Last Seen At change — lower = picked earlier in draft',
-  trophy: 'Trophy deck frequency change (percentage points) over the selected period',
+  wr: 'Cumulative GIH win rate change (pts) vs the start of the selected window.',
+  alsa: 'Average Last Seen At (pick order) change — earlier means the table is taking it higher.',
+  trophy: 'Share of 7-win trophy decks playing this card vs the previous window (non-cumulative).',
+}
+
+const HEATED_BADGE: Record<HeatedTag, { label: string; cls: string; tip: string }> = {
+  over_contested: {
+    label: 'Over-Contested',
+    cls: 'bg-rose-500/90 text-white border-rose-300/40',
+    tip: 'Drafted noticeably earlier now, AND its win rate slipped — stop expecting it to wheel or forcing it.',
+  },
+  still_elite: {
+    label: 'Still Elite',
+    cls: 'bg-emerald-500/90 text-slate-950 border-emerald-200/50',
+    tip: 'More contested than before, yet it keeps winning well above format average — still worth early picks.',
+  },
+  priced_up: {
+    label: 'Priced Up',
+    cls: 'bg-amber-400/95 text-slate-950 border-amber-200/50',
+    tip: 'Table caught on and drafts it earlier now, while its win rate stayed roughly steady.',
+  },
+}
+
+const MarketCardItem: React.FC<{
+  item: CardPulseItem
+  index: number
+  bucket: MarketBucket
+  baselineWr: number
+  periodPhrase: string
+  onClick?: () => void
+}> = ({ item, index, bucket, baselineWr, periodPhrase, onClick }) => {
+  const alsaDelta = item.alsaDelta ?? 0
+  const isEarlier = alsaDelta < -0.05
+  const isLater = alsaDelta > 0.05
+
+  const borderColor =
+    bucket === 'heated'
+      ? item.heatedTag === 'over_contested'
+        ? 'border-rose-500/30'
+        : 'border-amber-500/25'
+      : bucket === 'discounts'
+        ? 'border-emerald-500/30'
+        : 'border-cyan-500/30'
+
+  const topBadge =
+    bucket === 'heated'
+      ? HEATED_BADGE[item.heatedTag ?? 'priced_up']
+      : bucket === 'discounts'
+        ? {
+            label: 'New Discount',
+            cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35',
+            tip: 'Drafted later than before while still winning at or above format average — fresh value target.',
+          }
+        : {
+            label: 'Underpriced',
+            cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/35',
+            tip: `Wins ${(item.wr - baselineWr).toFixed(1)} pts above format average, yet still goes pick ${item.alsa?.toFixed(1)} with no market correction yet.`,
+          }
+
+  const alsaMoveText = isEarlier
+    ? `${Math.abs(alsaDelta).toFixed(2)} earlier`
+    : isLater
+      ? `${Math.abs(alsaDelta).toFixed(2)} later`
+      : 'Flat'
+
+  const alsaMoveTip = isEarlier
+    ? `Drafted ${Math.abs(alsaDelta).toFixed(2)} picks earlier than ${periodPhrase} (lower ALSA = higher table demand).`
+    : isLater
+      ? `Drafted ${Math.abs(alsaDelta).toFixed(2)} picks later than ${periodPhrase} (higher ALSA = easier to wheel).`
+      : `Pick order stayed flat vs ${periodPhrase}.`
+
+  const alsaMoveCls = isEarlier
+    ? 'bg-amber-500/15 text-amber-300'
+    : isLater
+      ? 'bg-emerald-500/15 text-emerald-300'
+      : 'bg-slate-700/40 text-slate-400'
+
+  const wrDeltaCls =
+    item.wrDelta >= 0.4
+      ? 'text-emerald-400'
+      : item.wrDelta <= -0.4
+        ? 'text-rose-400'
+        : 'text-slate-400'
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05, duration: 0.25 }}
+      onClick={onClick}
+      className={`w-full h-full rounded-xl border ${borderColor} bg-slate-900/75 overflow-hidden backdrop-blur-sm flex flex-col ${
+        onClick ? 'cursor-pointer hover:border-slate-500/70 active:scale-[0.98] transition-all' : ''
+      }`}
+    >
+      {/* Status badge sits cleanly ABOVE artwork so card titles are never covered */}
+      <div
+        className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 bg-slate-950/80 border-b border-slate-800/70"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="text-[11px] font-bold text-slate-100 truncate" title={item.name}>
+          {item.name}
+        </span>
+        <Tooltip content={<div className="max-w-[220px] text-[10px] leading-relaxed">{topBadge.tip}</div>} tapToOpen>
+          <span className={`inline-block px-1.5 py-0.5 rounded border text-[8px] font-black uppercase tracking-wide whitespace-nowrap shrink-0 cursor-help ${topBadge.cls}`}>
+            {topBadge.label}
+          </span>
+        </Tooltip>
+      </div>
+
+      <div className="relative">
+        <CardImage
+          src={getCardImage(item.name)}
+          alt={item.name}
+          className="w-full aspect-[488/680] object-cover"
+        />
+        <div className="absolute bottom-0 inset-x-0 h-10 bg-gradient-to-t from-slate-950/90 to-transparent" />
+      </div>
+
+      <div className="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
+        <div className="space-y-1.5">
+          {/* Row 1: ALSA + plain-English pick-order shift */}
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-bold text-slate-300 tabular-nums">
+              ALSA <span className="text-white font-black">{item.alsa != null ? item.alsa.toFixed(1) : '—'}</span>
+            </span>
+            <div onClick={(e) => e.stopPropagation()}>
+              <Tooltip content={<div className="max-w-[220px] text-[10px] leading-relaxed">{alsaMoveTip}</div>} tapToOpen>
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums cursor-help whitespace-nowrap ${alsaMoveCls}`}>
+                  {alsaMoveText}
+                </span>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Row 2: Current GIH WR + cumulative WR shift */}
+          <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
+            <span className="font-bold text-slate-300">
+              {item.wr.toFixed(1)}% <span className="text-[10px] font-normal text-slate-500">WR</span>
+            </span>
+            <span className={`font-bold text-[10px] ${wrDeltaCls}`}>
+              {item.wrDelta >= 0 ? '+' : ''}{item.wrDelta.toFixed(1)} pts
+            </span>
+          </div>
+        </div>
+
+        {/* ALSA Sparkline (window-sliced to match active timeframe) */}
+        {item.alsaHistory.length > 1 && (
+          <div
+            className="flex items-center justify-between pt-1 border-t border-slate-800/70"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Demand</span>
+            <Sparkline data={item.alsaHistory} width={92} height={18} mode="alsa" />
+          </div>
+        )}
+      </div>
+    </motion.div>
+  )
 }
 
 const CardItem: React.FC<{
@@ -240,11 +418,12 @@ const CardItem: React.FC<{
   const deltaBg = isRising ? 'bg-emerald-500/15' : 'bg-red-500/15'
   const borderColor = isRising ? 'border-emerald-500/20' : 'border-red-500/20'
 
-  const displayValue = metric === 'wr' ? `${item.wr.toFixed(1)}%` : item.alsa != null ? `P${item.alsa.toFixed(1)}` : '-'
+  const displayValue = metric === 'wr' ? `${item.wr.toFixed(1)}%` : item.alsa != null ? `ALSA ${item.alsa.toFixed(1)}` : '-'
   const delta = metric === 'wr' ? item.wrDelta : item.alsaDelta
   const deltaLabel = metric === 'wr'
-    ? `${delta != null && delta >= 0 ? '+' : ''}${delta?.toFixed(1) ?? '?'}pp`
+    ? `${delta != null && delta >= 0 ? '+' : ''}${delta?.toFixed(1) ?? '?'} pts`
     : `${delta != null && delta >= 0 ? '+' : ''}${delta?.toFixed(1) ?? '?'}`
+  const sparkData = metric === 'alsa' ? item.alsaHistory : item.wrHistory
 
   return (
     <motion.div
@@ -263,10 +442,11 @@ const CardItem: React.FC<{
         <div className="absolute bottom-0 inset-x-0 h-16 bg-gradient-to-t from-slate-900 to-transparent" />
       </div>
 
-      <div className="p-2.5 md:p-3 space-y-2">
+      <div className="p-2.5 md:p-3 space-y-1.5">
+        <div className="text-[11px] font-bold text-slate-100 truncate" title={item.name}>{item.name}</div>
         <div className="flex items-center justify-between gap-1">
           <span className="text-sm md:text-base font-bold text-white tabular-nums">{displayValue}</span>
-          <Tooltip content={<span className="text-[10px]">{DELTA_TOOLTIPS[metric]}</span>}>
+          <Tooltip content={<span className="text-[10px]">{DELTA_TOOLTIPS[metric]}</span>} tapToOpen>
             <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] md:text-[11px] font-bold cursor-help ${deltaBg} ${deltaColor}`}>
               {isRising ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
               {deltaLabel}
@@ -274,9 +454,9 @@ const CardItem: React.FC<{
           </Tooltip>
         </div>
 
-        {item.wrHistory.length > 1 && (
+        {sparkData.length > 1 && (
           <div className="flex justify-center">
-            <Sparkline data={item.wrHistory} width={130} height={22} />
+            <Sparkline data={sparkData} width={130} height={22} mode={metric} />
           </div>
         )}
       </div>
@@ -315,17 +495,18 @@ const TrophyCard: React.FC<{ item: TrophyPulseItem; index: number; direction: 'g
       </div>
 
       <div className="p-2.5 md:p-3 space-y-1.5">
+        <div className="text-[11px] font-bold text-slate-100 truncate" title={item.name}>{item.name}</div>
         <div className="flex items-center justify-between gap-1">
           <span className="text-[10px] md:text-xs text-slate-400">Trophy share</span>
           <span className="text-sm md:text-base font-bold text-white tabular-nums">
             {(item.freq * 100).toFixed(1)}%
           </span>
         </div>
-        <Tooltip content={<span className="text-[10px]">{DELTA_TOOLTIPS.trophy}</span>}>
+        <Tooltip content={<span className="text-[10px]">{DELTA_TOOLTIPS.trophy}</span>} tapToOpen>
           <div className="flex items-center justify-end gap-1 cursor-help">
             <Icon size={11} className={deltaColor} />
             <span className={`text-sm font-bold ${deltaColor}`}>
-              {item.delta > 0 ? '+' : ''}{(item.delta * 100).toFixed(1)}pp
+              {item.delta > 0 ? '+' : ''}{(item.delta * 100).toFixed(1)} pts
             </span>
           </div>
         </Tooltip>
@@ -388,7 +569,7 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
   const [timeWindow, setTimeWindow] = useState<PulseTimeWindow>('1w')
   const [archDirection, setArchDirection] = useState<'rising' | 'falling'>('rising')
   const [cardDirection, setCardDirection] = useState<'rising' | 'falling'>('rising')
-  const [cardMetric, setCardMetric] = useState<'wr' | 'alsa'>('wr')
+  const [marketBucket, setMarketBucket] = useState<MarketBucket>('heated')
   const [trophyDirection, setTrophyDirection] = useState<'gaining' | 'losing'>('gaining')
 
   const isDraft = activeFormat === 'PremierDraft' || activeFormat === 'TradDraft'
@@ -397,27 +578,51 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
   const isRefetching = isFetching && !isLoading // has old data but fetching new
 
   const archetypes = data?.archetypes[archDirection] || []
-  const cards =
-    cardMetric === 'wr'
-      ? (cardDirection === 'rising' ? data?.cards.risingByWr : data?.cards.fallingByWr) || []
-      : (cardDirection === 'rising' ? data?.cards.risingByAlsa : data?.cards.fallingByAlsa) || []
-
+  const sealedCards = (cardDirection === 'rising' ? data?.cards.risingByWr : data?.cards.fallingByWr) || []
+  const marketCards = data?.market[marketBucket] || []
   const trophyMovers = data?.trophyMovers[trophyDirection] || []
+  const periodPhrase = TIME_WINDOW_PHRASE[timeWindow]
+
+  const bucketExplainer: Record<MarketBucket, string> = {
+    heated: `Commons & uncommons drafted at least ${data?.market.alsaThreshold.toFixed(2) ?? '0.25'} picks earlier than ${periodPhrase}. Watch for "Over-Contested" cards whose win rate slipped as tables fought over them.`,
+    discounts: `Commons & uncommons drafted later than ${periodPhrase} while still winning at or above format average (${data?.market.formatBaselineWr.toFixed(1) ?? '55.0'}%). Fresh wheel targets and open-lane clues.`,
+    underpriced: `Commons & uncommons winning at least 1.8 pts above format average, still going around pick 4.5+, with little or no pick-order correction yet.`,
+  }
 
   return (
     <div className="flex flex-col h-full bg-slate-950 overflow-y-auto">
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-gradient-to-r from-indigo-950/95 via-slate-900/95 to-purple-950/95 backdrop-blur-md px-5 py-4 border-b border-indigo-500/20">
+      <div className="sticky top-0 z-10 bg-gradient-to-r from-indigo-950/95 via-slate-900/95 to-purple-950/95 backdrop-blur-md px-5 pt-8 pb-4 md:py-4 border-b border-indigo-500/20">
         <div className="max-w-3xl lg:max-w-5xl mx-auto space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30">
-              <Activity className="w-5 h-5 text-indigo-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-white tracking-tight">Metagame Pulse</h2>
-              <p className="text-[10px] text-slate-400 mt-0.5">
-                Live trends in archetypes, cards & trophy decks
-              </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30">
+                <Activity className="w-5 h-5 text-indigo-400" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-lg font-black text-white tracking-tight">Metagame Pulse</h2>
+                  <Tooltip
+                    tapToOpen
+                    content={
+                      <div className="max-w-[270px] text-[10px] leading-relaxed space-y-1.5">
+                        <p><strong className="text-white">How trends work:</strong></p>
+                        <p>• <strong className="text-indigo-300">{isDraft ? 'Archetypes & Market Correction' : 'Archetypes & Cards'}</strong> compare today&apos;s cumulative 17Lands averages against {periodPhrase} (small shifts on late days still reflect real recent drift).</p>
+                        <p>• <strong className="text-amber-300">Trophy Decks</strong> compare two separate rolling time windows — the fastest signal for recent meta shifts.</p>
+                      </div>
+                    }
+                  >
+                    <button type="button" aria-label="How trends work" className="p-0.5 -m-0.5 text-slate-400 hover:text-white cursor-help transition-colors">
+                      <HelpCircle size={14} />
+                    </button>
+                  </Tooltip>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {isDraft
+                    ? 'How archetypes, draft pick order & trophy decks are shifting'
+                    : 'How archetypes, card win rates & trophy decks are shifting'}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -450,7 +655,12 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
             <PulseSection
               icon={<Layers size={16} className="text-indigo-400" />}
               title="Archetypes Pulse"
-              subtitle="Biggest win rate movers"
+              subtitle={`Cumulative win rate change vs ${periodPhrase}`}
+              helpContent={
+                <div className="max-w-[250px] text-[10px] leading-relaxed">
+                  Shows 2- and 3-color decks whose cumulative win rate moved the most since {periodPhrase}. Decks below {(MIN_META_SHARE * 100).toFixed(0)}% meta share are hidden to filter noise.
+                </div>
+              }
               delay={0}
               badge={{
                 label: `>${(MIN_META_SHARE * 100).toFixed(0)}% meta only`,
@@ -480,51 +690,135 @@ export const MetagamePulsePopup: React.FC<Props> = ({ activeSet, activeFormat, o
               )}
             </PulseSection>
 
-            {/* ── Cards Pulse ──────────────────────────────────────── */}
-            <PulseSection
-              icon={<BarChart3 size={16} className="text-indigo-400" />}
-              title="Cards Pulse"
-              subtitle="Top common/uncommon movers"
-              delay={0.08}
-            >
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <TogglePill
-                  value={cardDirection}
-                  onChange={(v) => setCardDirection(v as 'rising' | 'falling')}
-                  options={[
-                    { value: 'rising', label: 'Rising', icon: <TrendingUp size={10} /> },
-                    { value: 'falling', label: 'Falling', icon: <TrendingDown size={10} /> },
-                  ]}
-                />
-                {isDraft && (
+            {/* ── Market Correction (Draft) / Cards Pulse (Sealed) ──── */}
+            {isDraft ? (
+              <PulseSection
+                icon={<Flame size={16} className="text-amber-400" />}
+                title="Draft Market Correction"
+                subtitle={`Where pick order (ALSA) & win rate are diverging vs ${periodPhrase}`}
+                helpContent={
+                  <div className="max-w-[280px] text-[10px] leading-relaxed space-y-1.5">
+                    <p><strong className="text-white">Why Commons &amp; Uncommons ({MIN_CARD_GAMES}+ games)?</strong> Rares and mythics have noisy Day-1 win rates. C/U pick order converges fast and drives real draft equity.</p>
+                    <p><strong className="text-amber-300">Heated:</strong> Drafted earlier now. <em>Still Elite</em> = still worth it; <em>Over-Contested</em> = WR slipped as tables fought over it.</p>
+                    <p><strong className="text-emerald-300">New Discounts:</strong> Drafted later now, yet still winning above format average.</p>
+                    <p><strong className="text-cyan-300">Still Underpriced:</strong> High WR, still going late (ALSA 4.5+), table hasn&apos;t adjusted yet.</p>
+                  </div>
+                }
+                badge={{
+                  label: `C/U · ${MIN_CARD_GAMES}+ games`,
+                  hint: `Only commons and uncommons with at least ${MIN_CARD_GAMES} GIH games are evaluated, preventing Day-1 rare/mythic variance.`,
+                }}
+                delay={0.08}
+              >
+                {!data?.market.ready ? (
+                  <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-5 flex items-center gap-3 text-slate-400">
+                    <Clock size={18} className="text-slate-500 shrink-0" />
+                    <div className="text-xs leading-relaxed">
+                      <p className="font-bold text-slate-300">Market still settling ({data?.market.historyDays ?? 0}/{MIN_MARKET_DAYS} days)</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Draft pricing trends unlock after Day {MIN_MARKET_DAYS - 1} once enough daily ALSA snapshots accumulate.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-lg bg-slate-800/80 border border-slate-700/50 p-0.5 gap-0.5">
+                      {([
+                        { value: 'heated' as MarketBucket, label: 'Heated', count: data.market.heated.length, icon: <Flame size={11} className="text-amber-400 shrink-0" /> },
+                        { value: 'discounts' as MarketBucket, label: 'Discounts', count: data.market.discounts.length, icon: <Tag size={11} className="text-emerald-400 shrink-0" /> },
+                        { value: 'underpriced' as MarketBucket, label: 'Underpriced', count: data.market.underpriced.length, icon: <Gem size={11} className="text-cyan-400 shrink-0" /> },
+                      ]).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setMarketBucket(opt.value)}
+                          className={`flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap ${
+                            marketBucket === opt.value
+                              ? 'bg-indigo-500/25 text-indigo-200 shadow-sm'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {opt.icon}
+                          <span>{opt.label}</span>
+                          <span className="text-[10px] opacity-75">({opt.count})</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] text-slate-400 leading-relaxed bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
+                      {bucketExplainer[marketBucket]}
+                    </p>
+
+                    {isRefetching ? (
+                      <SectionShimmer />
+                    ) : marketCards.length > 0 ? (
+                      <SwipeDeck>
+                        {marketCards.map((c, i) => (
+                          <MarketCardItem
+                            key={c.name}
+                            item={c}
+                            index={i}
+                            bucket={marketBucket}
+                            baselineWr={data.market.formatBaselineWr}
+                            periodPhrase={periodPhrase}
+                            onClick={onCardClick ? () => onCardClick(c.name) : undefined}
+                          />
+                        ))}
+                      </SwipeDeck>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/30 py-6 px-4 text-center text-xs text-slate-500">
+                        No cards cross the threshold for this bucket in the selected window — try a wider timeframe like <strong>3 Weeks</strong> or <strong>Since Start</strong>.
+                      </div>
+                    )}
+                  </>
+                )}
+              </PulseSection>
+            ) : (
+              <PulseSection
+                icon={<BarChart3 size={16} className="text-indigo-400" />}
+                title="Cards Pulse"
+                subtitle={`Top common/uncommon win rate movers vs ${periodPhrase}`}
+                helpContent={
+                  <div className="max-w-[240px] text-[10px] leading-relaxed">
+                    Cumulative GIH win rate shifts for commons &amp; uncommons ({data?.market.minCardGames ?? 100}+ games). Sealed has no draft pick order (ALSA), so Market Correction is Draft-only.
+                  </div>
+                }
+                delay={0.08}
+              >
+                <div className="flex items-center gap-2 flex-wrap mb-1">
                   <TogglePill
-                    value={cardMetric}
-                    onChange={(v) => setCardMetric(v as 'wr' | 'alsa')}
+                    value={cardDirection}
+                    onChange={(v) => setCardDirection(v as 'rising' | 'falling')}
                     options={[
-                      { value: 'wr', label: 'Win Rate' },
-                      { value: 'alsa', label: 'ALSA' },
+                      { value: 'rising', label: 'Rising', icon: <TrendingUp size={10} /> },
+                      { value: 'falling', label: 'Falling', icon: <TrendingDown size={10} /> },
                     ]}
                   />
+                </div>
+                {isRefetching ? (
+                  <SectionShimmer />
+                ) : sealedCards.length > 0 ? (
+                  <SwipeDeck>
+                    {sealedCards.map((c, i) => (
+                      <CardItem key={c.name} item={c} index={i} direction={cardDirection} metric="wr" onClick={onCardClick ? () => onCardClick(c.name) : undefined} />
+                    ))}
+                  </SwipeDeck>
+                ) : (
+                  <EmptyState label="card" />
                 )}
-              </div>
-              {isRefetching ? (
-                <SectionShimmer />
-              ) : cards.length > 0 ? (
-                <SwipeDeck>
-                  {cards.map((c, i) => (
-                    <CardItem key={c.name} item={c} index={i} direction={cardDirection} metric={cardMetric} onClick={onCardClick ? () => onCardClick(c.name) : undefined} />
-                  ))}
-                </SwipeDeck>
-              ) : (
-                <EmptyState label="card" />
-              )}
-            </PulseSection>
+              </PulseSection>
+            )}
 
             {/* ── Trophy Decks Pulse ───────────────────────────────── */}
             <PulseSection
               icon={<Trophy size={16} className="text-amber-400" />}
               title="Trophy Decks Pulse"
-              subtitle="Cards with biggest trophy share shift"
+              subtitle="Cards gaining or losing share in recent 7-win decks"
+              helpContent={
+                <div className="max-w-[250px] text-[10px] leading-relaxed">
+                  Compares how often a card appears in 7-win trophy decks during the current window vs the previous window of the same length. Because this isn&apos;t cumulative, it reacts fastest to fresh meta shifts.
+                </div>
+              }
               delay={0.16}
             >
               <div className="flex items-center gap-2 mb-1">
