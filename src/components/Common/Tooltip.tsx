@@ -12,6 +12,7 @@ interface TooltipProps {
 }
 
 const LONG_PRESS_DELAY = 350; // ms before showing tooltip on mobile
+const ACTIVE_TOOLTIP_EVENT = 'limitless:tooltip-open';
 
 export const Tooltip: React.FC<TooltipProps> = ({
   children,
@@ -26,6 +27,21 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const [placement, setPlacement] = useState<'top' | 'bottom' | 'left'>('top');
   const triggerRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const instanceIdRef = useRef<symbol>(Symbol('tooltip'));
+
+  // Guarantee at most one tooltip is visible at a time across the app
+  useEffect(() => {
+    if (!isVisible) return;
+    window.dispatchEvent(new CustomEvent(ACTIVE_TOOLTIP_EVENT, { detail: instanceIdRef.current }));
+    const onOtherOpen = (e: Event) => {
+      if ((e as CustomEvent).detail !== instanceIdRef.current) {
+        setPinned(false);
+        setIsVisible(false);
+      }
+    };
+    window.addEventListener(ACTIVE_TOOLTIP_EVENT, onOtherOpen);
+    return () => window.removeEventListener(ACTIVE_TOOLTIP_EVENT, onOtherOpen);
+  }, [isVisible]);
 
   // Long press detection
   const longPressTimerRef = useRef<number | null>(null);

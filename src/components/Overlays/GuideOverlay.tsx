@@ -156,7 +156,7 @@ const SECTIONS: GuideSection[] = [
       { b: 'Deck showdown', t: ' — build your 40-card deck with auto-suggested basics, then score it against the archetype skeleton side by side with the Mythic deck.' },
     ],
     doItems: [
-      { b: 'Draft Formats Blueprints', t: ' — open the multi-format popup built from 17Lands public draft datasets (0-3 → 7-2 across 10 sets) to compare Format Speed, hybrid-clean True Splash %, Pack Depth & Wheels, Pack 1 Lock Curves (Top vs Avg), Top-Player Pair Shifts, Maindeck Curve/Composition, and Top vs Field Draft Edges.' },
+      { b: 'Draft Formats Blueprints', t: ' — compare 3 cohorts (Top · Middle · Bottom, by Player Level or Run Score) across 10 17Lands Premier Draft datasets on Pack 1 Pick Quality (P1 → P10) and 6 high-separation metrics: Top-2 Pack Pick Rate, Pass Weak Rares, Off-Color Signals, Good Wheels Played, Pack 2–3 Pick WR, and Trap Cards in Maindeck.' },
       { b: 'Key Pick Sprint (10 spots)', t: ' — a 2-minute high-leverage drill with two curated modes: Tough Openers (close P1P1s with trivial bombs removed) and Read the Signals (P1P5–P1P8 with the seat’s first picks shown, late ALSA signals, and multi-signal coach reveals).' },
       { b: 'Choose Blind or Coached mode', t: ' — in Full Draft, draft without hints or reveal the pro pick and win rates after every pick.' },
       { b: 'Challenge a friend', t: ' — send a Challenge link to let a friend redraft the exact same pod blind before comparing picks and decks.' },
