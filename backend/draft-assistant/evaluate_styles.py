@@ -1,11 +1,12 @@
-"""Empirical style evaluation (Hard Way vs Balanced vs Easy Way) & Draft Format Signatures.
+"""Empirical style evaluation (Hard Way vs Balanced vs Easy Way) & Outcome Adherence Validation.
 
-Answers two core questions on ALL finished PremierDraft runs (0-3..7-2, zero survivorship bias):
+Answers three core questions on ALL finished PremierDraft runs (0-3..7-2, zero survivorship bias):
   1. Controlling for player skill (`user_game_win_rate_bucket`) and opened pack strength,
-     does Hard Way (stay open longer), Balanced (data-learned commitment), or Easy Way
-     (commit faster) produce a higher actual match win rate?
-  2. What are the unbiased Draft Format Blueprint signatures per set (and how do Top >=60%
-     players draft differently from Average <55% players)?
+     does higher adherence (`mean log-prob`) to the out-of-fold V2 model actually translate
+     into HIGHER real Match Win Rate?
+  2. Controlling for player skill and opened pack strength, does Hard Way (stay open longer),
+     Balanced (data-learned commitment), or Easy Way (commit faster) produce higher Match WR?
+  3. What are the unbiased per-set draft signatures & Top (>=60%) vs Average (<55%) gaps?
 """
 
 from __future__ import annotations
@@ -26,20 +27,20 @@ from feature_extractor import (
     phase_of_pick,
 )
 
-# Features representing color commitment (scaled by style multiplier)
+# Features representing color commitment vs flexibility (scaled by style multiplier)
 COMMIT_FEAT_INDICES = [
     FEATURE_NAMES.index("on_color_fit"),
     FEATURE_NAMES.index("equity_match"),
 ]
 FLEX_FEAT_INDICES = [
     FEATURE_NAMES.index("is_fixing"),
-    FEATURE_NAMES.index("late_signal"),
+    FEATURE_NAMES.index("table_openness"),
+    FEATURE_NAMES.index("color_flex"),
 ]
 
 
 def _style_weights(W_base: np.ndarray, commit_mult: float, flex_mult: float) -> np.ndarray:
     W = W_base.copy()
-    # Apply style shift in Pack 1 & early Pack 2 (phases 0, 1, 2) where lane commitment happens
     for ph in (0, 1, 2):
         for j in COMMIT_FEAT_INDICES:
             W[ph, j] *= commit_mult
@@ -66,7 +67,7 @@ def evaluate_set_outcomes_and_signatures(
     W_learned: np.ndarray,
     max_drafts: int = 2500,
 ) -> dict:
-    """Analyze outcome runs (0-3..7-2) for style WR impact, Top-vs-Avg behavior, and Set Blueprint."""
+    """Analyze outcome runs (0-3..7-2) for V2 adherence WR lift, style WR impact, and Set Signature."""
     W_hard = _style_weights(W_learned, commit_mult=0.65, flex_mult=1.35)
     W_bal = W_learned
     W_easy = _style_weights(W_learned, commit_mult=1.45, flex_mult=0.70)
@@ -87,18 +88,20 @@ def evaluate_set_outcomes_and_signatures(
                 continue
 
             pool = PoolState(ctx)
-            # Track log-likelihood of player's P1P4..P1P10 picks under Hard / Balanced / Easy
+            # Full-draft out-of-fold model adherence (mean log-prob across all non-trivial picks)
+            ll_full = 0.0
+            n_full_picks = 0
+
+            # Track log-likelihood of player's P1P5..P1P10 picks under Hard / Balanced / Easy
             ll_hard = 0.0
             ll_bal = 0.0
             ll_easy = 0.0
             n_decision_picks = 0
 
-            # Opened pack quality proxy: average top-2 WR of P1P1, P2P1, P3P1
             opener_wrs: list[float] = []
 
-            # Behavioral metrics
-            p1_picks = [p for p in picks if p["pack"] == 0]
-            p1p1 = p1_picks[0] if p1_picks else None
+            p1p1 = next((p for p in picks if p["pack"] == 0 and p["pick"] == 0), None)
+            has_p1p1 = p1p1 is not None
             p1p1_card = ctx.get_card(p1p1["taken"]) if p1p1 else None
             p1p1_md = bool(p1p1 and p1p1.get("md"))
             p1p1_is_rm = bool(p1p1_card and p1p1_card.rarity in ("rare", "mythic"))
@@ -142,7 +145,6 @@ def evaluate_set_outcomes_and_signatures(
                     if c_taken.is_fixer:
                         fixers_taken += 1
 
-                # Late signal responsiveness in P1P5..P1P8
                 if pk == 0 and 4 <= pn <= 7:
                     pick_1b = pn + 1
                     sig_cards = [
@@ -156,8 +158,7 @@ def evaluate_set_outcomes_and_signatures(
                         if taken in sig_cards:
                             late_signal_taken += 1
 
-                # Score P1P5..P1P10 picks under the 3 commitment styles
-                if pk == 0 and 4 <= pn <= 9 and len(opts) >= 2:
+                if len(opts) >= 2:
                     uniq: list[str] = []
                     seen: set[str] = set()
                     for o in opts:
@@ -169,31 +170,36 @@ def evaluate_set_outcomes_and_signatures(
                         F = extract_pack_features(ctx, pool, uniq, pk, pn)
                         ph = phase_of_pick(pk, pn)
 
-                        for W_s, acc_name in ((W_hard, "h"), (W_bal, "b"), (W_easy, "e")):
-                            sc = F @ W_s[ph]
-                            sc = sc - sc.max()
-                            lp = float(sc[c_idx] - math.log(float(np.sum(np.exp(sc)))))
-                            if acc_name == "h":
-                                ll_hard += lp
-                            elif acc_name == "b":
-                                ll_bal += lp
-                            else:
-                                ll_easy += lp
-                        n_decision_picks += 1
+                        sc_bal = F @ W_bal[ph]
+                        sc_bal = sc_bal - sc_bal.max()
+                        lp_bal = float(sc_bal[c_idx] - math.log(float(np.sum(np.exp(sc_bal)))))
+                        ll_full += lp_bal
+                        n_full_picks += 1
+
+                        if pk == 0 and 4 <= pn <= 9:
+                            ll_bal += lp_bal
+                            for W_s, acc_name in ((W_hard, "h"), (W_easy, "e")):
+                                sc = F @ W_s[ph]
+                                sc = sc - sc.max()
+                                lp = float(sc[c_idx] - math.log(float(np.sum(np.exp(sc)))))
+                                if acc_name == "h":
+                                    ll_hard += lp
+                                else:
+                                    ll_easy += lp
+                            n_decision_picks += 1
+
+                        pool.observe_pack(uniq, pk, pn)
 
                 pool.add(taken)
 
-            if n_decision_picks < 3:
+            if n_decision_picks < 3 or n_full_picks < 20:
                 continue
 
-            # Dominant final deck colors (top 2 by maindeck non-land spell count)
             top_final_cols = [c for c, _ in maindeck_col_counts.most_common(2)]
             top_final_set = set(top_final_cols)
-            # True splash: >= 1 mono-color maindeck spell of a 3rd color, OR >= 2 total spells touching a 3rd color
             third_col_spells = sum(cnt for c, cnt in maindeck_col_counts.items() if c not in top_final_set)
             is_splash = third_col_spells >= 2
 
-            # Pivot: dominant P1P1-4 color (>=2 cards) NOT in final top-2 deck colors
             top_early = first4_col_counts.most_common(1)
             pivoted = bool(
                 top_early
@@ -202,7 +208,6 @@ def evaluate_set_outcomes_and_signatures(
                 and top_early[0][0] not in top_final_set
             )
 
-            # Behavioral style based on colors explored by P1P6
             n_cols_p6 = len(cols_p6)
             if n_cols_p6 <= 2:
                 behav_style = "easy"
@@ -211,12 +216,8 @@ def evaluate_set_outcomes_and_signatures(
             else:
                 behav_style = "hard"
 
-            # Model-aligned style (highest log-likelihood among Hard / Balanced / Easy)
             lls = {"hard": ll_hard, "balanced": ll_bal, "easy": ll_easy}
             model_style = max(lls, key=lls.get)
-
-            # Continuous commitment index: positive = committed earlier than balanced, negative = stayed more open
-            commit_tendency = (ll_easy - ll_hard) / n_decision_picks
 
             draft_records.append({
                 "wr": wins / games,
@@ -225,6 +226,8 @@ def evaluate_set_outcomes_and_signatures(
                 "trophy": 1.0 if wins >= 7 else 0.0,
                 "user_wr": float(user_wr),
                 "opener_wr": sum(opener_wrs) / len(opener_wrs) if opener_wrs else ctx.format_mean,
+                "model_ll_mean": ll_full / n_full_picks,
+                "has_p1p1": has_p1p1,
                 "p1p1_md": p1p1_md,
                 "p1p1_is_rm": p1p1_is_rm,
                 "cols_p4": len(cols_p4),
@@ -238,19 +241,37 @@ def evaluate_set_outcomes_and_signatures(
                 "late_sig_taken": late_signal_taken,
                 "behav_style": behav_style,
                 "model_style": model_style,
-                "commit_tendency": commit_tendency,
             })
 
     if not draft_records:
         return {"set_code": set_code, "n_drafts": 0}
 
-    # ── 1. Skill- & Pack-Controlled Style Comparison (Balanced = reference 0.0) ──
     y = np.array([r["wr"] * 100.0 for r in draft_records])
     uwr = np.array([r["user_wr"] * 100.0 for r in draft_records])
     owr = np.array([r["opener_wr"] for r in draft_records])
+    adh = np.array([r["model_ll_mean"] for r in draft_records])
     uwr_c = uwr - np.mean(uwr)
     owr_c = owr - np.mean(owr)
+    adh_z = (adh - np.mean(adh)) / max(1e-6, float(np.std(adh)))
 
+    # ── 1. Ground-Truth Model Adherence -> Match WR Regression ───────────────
+    # Controls for player skill & opened pack strength: how many Match WR pts per +1 SD adherence?
+    X_adh = np.column_stack([np.ones(len(draft_records)), adh_z, uwr_c, owr_c])
+    beta_a, se_a = _ols_with_se(X_adh, y)
+    q25, q75 = np.percentile(adh, [25, 75])
+    hi_adh = [r for r in draft_records if r["model_ll_mean"] >= q75]
+    lo_adh = [r for r in draft_records if r["model_ll_mean"] <= q25]
+    adherence_effect = {
+        "wr_pts_per_sd": round(float(beta_a[1]), 2),
+        "se": round(float(se_a[1]), 2),
+        "t_stat": round(float(beta_a[1] / max(1e-6, se_a[1])), 2),
+        "top_q_raw_wr": round(sum(r["wins"] for r in hi_adh) / max(1, sum(r["games"] for r in hi_adh)) * 100, 2),
+        "bot_q_raw_wr": round(sum(r["wins"] for r in lo_adh) / max(1, sum(r["games"] for r in lo_adh)) * 100, 2),
+        "top_q_trophy": round(sum(r["trophy"] for r in hi_adh) / max(1, len(hi_adh)) * 100, 1),
+        "bot_q_trophy": round(sum(r["trophy"] for r in lo_adh) / max(1, len(lo_adh)) * 100, 1),
+    }
+
+    # ── 2. Skill- & Pack-Controlled Style Comparison (Balanced = reference 0.0)
     def regress_styles(style_key: str) -> dict:
         is_hard = np.array([1.0 if r[style_key] == "hard" else 0.0 for r in draft_records])
         is_easy = np.array([1.0 if r[style_key] == "easy" else 0.0 for r in draft_records])
@@ -278,21 +299,22 @@ def evaluate_set_outcomes_and_signatures(
             }
         return out
 
-    # ── 2. Top (>=60%) vs Average (<55%) Draft Behavior & Format Signature ────
+    # ── 3. Top (>=60%) vs Average (<55%) Draft Behavior & Format Signature ────
     def summarize_group(rows: list[dict]) -> dict:
         if not rows:
             return {"n": 0}
         n = len(rows)
-        rm = [r for r in rows if r["p1p1_is_rm"]]
-        cu = [r for r in rows if not r["p1p1_is_rm"]]
+        p1p1_rows = [r for r in rows if r["has_p1p1"]]
+        rm = [r for r in p1p1_rows if r["p1p1_is_rm"]]
+        cu = [r for r in p1p1_rows if not r["p1p1_is_rm"]]
         sig_opps = sum(r["late_sig_opps"] for r in rows)
         sig_taken = sum(r["late_sig_taken"] for r in rows)
         return {
             "n": n,
             "match_wr": round(sum(r["wins"] for r in rows) / max(1, sum(r["games"] for r in rows)) * 100, 1),
-            "p1p1_play_rate": round(sum(r["p1p1_md"] for r in rows) / n * 100, 1),
-            "p1p1_rm_rate": round(sum(r["p1p1_md"] for r in rm) / max(1, len(rm)) * 100, 1),
-            "p1p1_cu_rate": round(sum(r["p1p1_md"] for r in cu) / max(1, len(cu)) * 100, 1),
+            "p1p1_play_rate": round(sum(r["p1p1_md"] for r in p1p1_rows) / len(p1p1_rows) * 100, 1) if p1p1_rows else None,
+            "p1p1_rm_rate": round(sum(r["p1p1_md"] for r in rm) / len(rm) * 100, 1) if rm else None,
+            "p1p1_cu_rate": round(sum(r["p1p1_md"] for r in cu) / len(cu) * 100, 1) if cu else None,
             "avg_cols_p4": round(sum(r["cols_p4"] for r in rows) / n, 2),
             "avg_cols_p6": round(sum(r["cols_p6"] for r in rows) / n, 2),
             "pivot_rate": round(sum(r["pivoted"] for r in rows) / n * 100, 1),
@@ -312,6 +334,7 @@ def evaluate_set_outcomes_and_signatures(
     return {
         "set_code": set_code,
         "n_drafts": len(draft_records),
+        "adherence_effect": adherence_effect,
         "model_style_outcomes": regress_styles("model_style"),
         "behavioral_style_outcomes": regress_styles("behav_style"),
         "top_signature": summarize_group(top_rows),

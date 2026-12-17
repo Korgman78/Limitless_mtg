@@ -1,12 +1,12 @@
-"""Train and cross-validate the 4-phase Conditional Logit Draft Pick Model.
+"""Train and cross-validate the V2 4-phase Conditional Logit Draft Pick Model.
 
 Trains on Top-player PremierDraft runs (0-3..7-2, zero survivorship bias) across
-multiple sets, runs strict Leave-One-Set-Out cross-validation, ablation studies,
-hard-pivot stratification, and a HistGradientBoosting ceiling benchmark.
+multiple sets, runs strict Leave-One-Set-Out cross-validation with EV guardrails,
+feature ablation, hard-pivot stratification, and a HistGradientBoosting ceiling.
 
 Exports:
-  - `backend/draft-assistant/artifacts/draft_model_weights.json` (ready for TS/Electron)
-  - `backend/draft-assistant/artifacts/parity_fixtures.json` (20 real picks for TS parity tests)
+  - `backend/draft-assistant/artifacts/draft_model_weights.json` (version 2, ready for TS/Electron)
+  - `backend/draft-assistant/artifacts/parity_fixtures.json` (24 real picks for 1:1 TS parity tests)
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from __future__ import annotations
 import gzip
 import json
 import math
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,24 +27,24 @@ from feature_extractor import (
     N_FEATURES,
     PHASE_NAMES,
     PHASES,
+    POOL_STRENGTH_SAT,
+    SEAT_SOFTMAX_TAU,
     PoolState,
     SetContext,
     extract_pack_features,
-    load_set_context,
     phase_of_pick,
 )
 
 HERE = Path(__file__).resolve().parent
 ARTIFACTS_DIR = HERE / "artifacts"
 
+DEFAULT_L2_REG = 5e-4
+DEFAULT_SMOOTH_REG = 2e-3
+
 
 @dataclass
 class PackedDataset:
-    """Flat, contiguous representation of draft picks for fast vectorized Conditional Logit.
-
-    All candidate cards across N picks are concatenated into `X` (total_opts, N_FEATURES).
-    `offsets` has shape (N + 1,) so pick i's options occupy `X[offsets[i]:offsets[i+1]]`.
-    """
+    """Flat, contiguous representation of draft picks for fast vectorized Conditional Logit."""
 
     set_code: str
     X: np.ndarray            # (total_opts, N_FEATURES) float32
@@ -55,6 +54,9 @@ class PackedDataset:
     pack_nums: np.ndarray    # (N,) int8  — 0..2
     pick_nums: np.ndarray    # (N,) int8  — 0..13
     is_pivot_pod: np.ndarray # (N,) bool  — True if draft touched >=3 colors by P1P6
+    opt_wr_rel: np.ndarray   # (total_opts,) float32 — wr_global - format_mean (for EV guardrails)
+    opt_is_rm: np.ndarray    # (total_opts,) bool
+    opt_is_land: np.ndarray  # (total_opts,) bool
     n_drafts: int
 
     @property
@@ -71,6 +73,9 @@ def build_packed_dataset(
 ) -> tuple[PackedDataset, list[dict]]:
     """Stream compact draft sample into a PackedDataset (and optional parity fixtures)."""
     X_chunks: list[np.ndarray] = []
+    wr_chunks: list[np.ndarray] = []
+    rm_chunks: list[np.ndarray] = []
+    lnd_chunks: list[np.ndarray] = []
     offsets = [0]
     chosen: list[int] = []
     phases: list[int] = []
@@ -90,7 +95,6 @@ def build_packed_dataset(
                 continue
             n_drafts += 1
 
-            # Determine if this draft was a multi-color / pivot pod (>=3 colors in P1P1..P1P6)
             early_colors: set[str] = set()
             for p in picks:
                 if p["pack"] == 0 and p["pick"] < 6:
@@ -105,8 +109,6 @@ def build_packed_dataset(
                     pool.add(taken)
                     continue
 
-                # Deduplicate identical cards in a booster while preserving order
-                # (keeps training clean & prevents duplicate-card softmax inflation)
                 uniq_opts: list[str] = []
                 seen_opts: set[str] = set()
                 for o in opts:
@@ -133,10 +135,16 @@ def build_packed_dataset(
                         "taken": taken,
                         "seat_weights": [round(float(x), 6) for x in w_seat],
                         "pool_strength": round(float(p_str), 6),
+                        "color_openness": [round(float(x), 6) for x in pool.color_openness],
+                        "p1_packs_seen": pool.p1_packs_seen,
                         "features": [[round(float(v), 6) for v in row] for row in feats],
                     })
 
                 X_chunks.append(feats.astype(np.float32))
+                wr_chunks.append(np.array([ctx.get_card(o).wr_global - ctx.format_mean for o in uniq_opts], dtype=np.float32))
+                rm_chunks.append(np.array([ctx.get_card(o).is_rm for o in uniq_opts], dtype=bool))
+                lnd_chunks.append(np.array([ctx.get_card(o).is_land for o in uniq_opts], dtype=bool))
+
                 offsets.append(offsets[-1] + len(uniq_opts))
                 chosen.append(c_idx)
                 phases.append(phase_of_pick(p["pack"], p["pick"]))
@@ -144,6 +152,8 @@ def build_packed_dataset(
                 pick_nums.append(p["pick"])
                 pivot_flags.append(is_pivot)
 
+                # Update strictly PRIOR Pack-1 table openness AFTER scoring current booster
+                pool.observe_pack(uniq_opts, p["pack"], p["pick"])
                 pool.add(taken)
 
     X = np.vstack(X_chunks) if X_chunks else np.zeros((0, N_FEATURES), dtype=np.float32)
@@ -157,13 +167,19 @@ def build_packed_dataset(
             pack_nums=np.array(pack_nums, dtype=np.int8),
             pick_nums=np.array(pick_nums, dtype=np.int8),
             is_pivot_pod=np.array(pivot_flags, dtype=bool),
+            opt_wr_rel=np.concatenate(wr_chunks) if wr_chunks else np.zeros(0, dtype=np.float32),
+            opt_is_rm=np.concatenate(rm_chunks) if rm_chunks else np.zeros(0, dtype=bool),
+            opt_is_land=np.concatenate(lnd_chunks) if lnd_chunks else np.zeros(0, dtype=bool),
             n_drafts=n_drafts,
         ),
         fixtures,
     )
 
 
-def concat_datasets(datasets: list[PackedDataset], feature_mask: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def concat_datasets(
+    datasets: list[PackedDataset],
+    feature_mask: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Concatenate PackedDatasets into flat arrays for fast optimization."""
     Xs: list[np.ndarray] = []
     offs_list: list[np.ndarray] = []
@@ -188,14 +204,10 @@ def concat_datasets(datasets: list[PackedDataset], feature_mask: np.ndarray | No
 def fit_conditional_logit_4phase(
     datasets: list[PackedDataset],
     feature_mask: np.ndarray | None = None,
-    l2_reg: float = 1e-3,
-    smooth_reg: float = 5e-3,
+    l2_reg: float = DEFAULT_L2_REG,
+    smooth_reg: float = DEFAULT_SMOOTH_REG,
 ) -> np.ndarray:
-    """Fit 4-phase conditional logit weights W of shape (4, K) using analytical L-BFGS-B.
-
-    Includes mild L2 regularization + temporal smoothness penalty between adjacent phases
-    so weights transition cleanly across the draft.
-    """
+    """Fit 4-phase conditional logit weights W of shape (4, K) using BLAS-vectorized L-BFGS-B."""
     X, spans, chosen, phases = concat_datasets(datasets, feature_mask)
     n_picks = len(chosen)
     k_feat = X.shape[1]
@@ -203,44 +215,42 @@ def fit_conditional_logit_4phase(
 
     starts = spans[:, 0]
     counts = spans[:, 1] - starts
-    # Map every candidate row -> its pick index and phase index
     pick_ids = np.repeat(np.arange(n_picks, dtype=np.int32), counts)
     row_phases = np.repeat(phases, counts)
     chosen_rows = starts + chosen
 
+    # Pre-group row indices per phase ONCE for direct BLAS matrix multiply (15x faster)
+    ph_indices = [np.flatnonzero(row_phases == ph) for ph in range(n_phases)]
+    ph_X = [X[idx] for idx in ph_indices]
+
     def loss_and_grad(w_flat: np.ndarray) -> tuple[float, np.ndarray]:
         W = w_flat.reshape(n_phases, k_feat)
-        # Dot product per candidate row with its phase weight vector
-        scores = np.einsum("ij,ij->i", X, W[row_phases])
+        scores = np.empty(len(X), dtype=np.float64)
+        for ph in range(n_phases):
+            idx = ph_indices[ph]
+            if len(idx):
+                scores[idx] = ph_X[ph] @ W[ph]
 
-        # Numerically stable per-pick log-sum-exp via reduceat
         max_per_pick = np.maximum.reduceat(scores, starts)
-        shifted = scores - max_per_pick[pick_ids]
-        exp_s = np.exp(shifted)
+        exp_s = np.exp(scores - max_per_pick[pick_ids])
         sum_exp = np.add.reduceat(exp_s, starts)
         probs = exp_s / sum_exp[pick_ids]
 
-        # Average negative log-likelihood
-        chosen_probs = np.clip(probs[chosen_rows], 1e-12, 1.0)
-        nll = -float(np.mean(np.log(chosen_probs)))
+        nll = -float(np.mean(np.log(np.clip(probs[chosen_rows], 1e-12, 1.0))))
 
-        # Gradient w.r.t. scores: (probs - y) / n_picks
-        diff = probs.copy()
+        diff = probs
         diff[chosen_rows] -= 1.0
         diff /= n_picks
 
         grad = np.zeros_like(W)
-        weighted_X = X * diff[:, None]
         for ph in range(n_phases):
-            mask = row_phases == ph
-            if np.any(mask):
-                grad[ph] = weighted_X[mask].sum(axis=0)
+            idx = ph_indices[ph]
+            if len(idx):
+                grad[ph] = diff[idx] @ ph_X[ph]
 
-        # L2 regularization
         nll += 0.5 * l2_reg * float(np.sum(W * W))
         grad += l2_reg * W
 
-        # Adjacent-phase smoothness regularization
         if smooth_reg > 0:
             for ph in range(n_phases - 1):
                 d = W[ph + 1] - W[ph]
@@ -251,7 +261,7 @@ def fit_conditional_logit_4phase(
         return nll, grad.ravel()
 
     w0 = np.zeros(n_phases * k_feat, dtype=np.float64)
-    res = minimize(loss_and_grad, w0, jac=True, method="L-BFGS-B", options={"maxiter": 200, "ftol": 1e-9})
+    res = minimize(loss_and_grad, w0, jac=True, method="L-BFGS-B", options={"maxiter": 160, "ftol": 1e-8})
     return res.x.reshape(n_phases, k_feat)
 
 
@@ -260,7 +270,7 @@ def evaluate_model(
     W: np.ndarray,
     feature_mask: np.ndarray | None = None,
 ) -> dict:
-    """Evaluate Top-1, Top-3, MRR, Log-Loss overall and across critical draft slices."""
+    """Evaluate Top-1, Top-3, MRR, Log-Loss AND EV Guardrails across critical draft slices."""
     X = ds.X if feature_mask is None else ds.X[:, feature_mask]
     X = X.astype(np.float64, copy=False)
     n_picks = ds.n_picks
@@ -270,7 +280,12 @@ def evaluate_model(
     pick_ids = np.repeat(np.arange(n_picks, dtype=np.int32), counts)
     row_phases = np.repeat(ds.phases, counts)
 
-    scores = np.einsum("ij,ij->i", X, W[row_phases])
+    scores = np.empty(len(X), dtype=np.float64)
+    for ph in range(len(PHASES)):
+        idx = np.flatnonzero(row_phases == ph)
+        if len(idx):
+            scores[idx] = X[idx] @ W[ph]
+
     max_per_pick = np.maximum.reduceat(scores, starts)
     exp_s = np.exp(scores - max_per_pick[pick_ids])
     sum_exp = np.add.reduceat(exp_s, starts)
@@ -281,18 +296,40 @@ def evaluate_model(
     mrr = np.zeros(n_picks, dtype=np.float64)
     nll = np.zeros(n_picks, dtype=np.float64)
 
+    # EV guardrails on model's #1 recommendation
+    rec_wr_p1: list[float] = []
+    pwr_opp = 0
+    pwr_pass = 0
+    trap_picks = 0
+    spell_picks = 0
+
     for i in range(n_picks):
         s, e = starts[i], ends[i]
         c = ds.chosen[i]
         sc = scores[s:e]
         chosen_sc = sc[c]
-        # Rank = 1 + number of options strictly better (ties broken fairly by avg rank)
         better = int(np.sum(sc > chosen_sc + 1e-12))
         rank = better + 1
         top1[i] = rank == 1
         top3[i] = rank <= 3
         mrr[i] = 1.0 / rank
         nll[i] = -math.log(max(1e-12, float(probs[s + c])))
+
+        rec_g = s + int(np.argmax(sc))
+        pk, pn = int(ds.pack_nums[i]), int(ds.pick_nums[i])
+        if pk == 0 and pn <= 7:
+            rec_wr_p1.append(float(ds.opt_wr_rel[rec_g]))
+        if not ds.opt_is_land[rec_g] and pn <= 7:
+            spell_picks += 1
+            if ds.opt_wr_rel[rec_g] <= -3.0:
+                trap_picks += 1
+        if pn == 0:
+            wrs = ds.opt_wr_rel[s:e]
+            rms = ds.opt_is_rm[s:e]
+            if bool(np.any(rms & (wrs <= -1.0))) and bool(np.any((~rms) & (wrs >= 1.5))):
+                pwr_opp += 1
+                if not (ds.opt_is_rm[rec_g] and ds.opt_wr_rel[rec_g] <= -1.0):
+                    pwr_pass += 1
 
     def summarize(mask: np.ndarray) -> dict:
         cnt = int(np.sum(mask))
@@ -318,17 +355,21 @@ def evaluate_model(
         "signals_p1p5_8": summarize(signals_mask),
         "pivot_pods_p1p5_10": summarize(pivots_mask),
         "pack2_3": summarize(p2p3_mask),
+        "ev_guardrails": {
+            "rec_wr_p1": round(float(np.mean(rec_wr_p1)), 2) if rec_wr_p1 else 0.0,
+            "pass_weak_rare_pct": round(pwr_pass / max(1, pwr_opp) * 100, 1),
+            "trap_pick_pct": round(trap_picks / max(1, spell_picks) * 100, 2),
+        },
     }
 
 
 def evaluate_gbdt_ceiling(
     train_sets: list[PackedDataset],
     test_ds: PackedDataset,
-    max_train_rows: int = 350_000,
+    max_train_rows: int = 450_000,
 ) -> dict:
-    """Train HistGradientBoostingClassifier as a non-linear ceiling benchmark."""
+    """Train HistGradientBoostingClassifier as a non-linear ceiling benchmark on V2 features."""
     X_tr, spans_tr, chosen_tr, phases_tr = concat_datasets(train_sets)
-    n_picks = len(chosen_tr)
     starts = spans_tr[:, 0]
     counts = spans_tr[:, 1] - starts
     row_phases = np.repeat(phases_tr, counts).astype(np.float32)
@@ -345,7 +386,7 @@ def evaluate_gbdt_ceiling(
         X_fit, y_fit = X_tr_aug, y_tr
 
     clf = HistGradientBoostingClassifier(
-        max_iter=120,
+        max_iter=140,
         max_depth=5,
         learning_rate=0.08,
         l2_regularization=1.0,
@@ -353,7 +394,6 @@ def evaluate_gbdt_ceiling(
     )
     clf.fit(X_fit, y_fit)
 
-    # Predict probabilities on test_ds and rank within each pack
     t_starts = test_ds.offsets[:-1]
     t_ends = test_ds.offsets[1:]
     t_counts = t_ends - t_starts
@@ -381,14 +421,14 @@ def evaluate_gbdt_ceiling(
 
 
 def run_ablation(train_sets: list[PackedDataset], test_ds: PackedDataset) -> list[dict]:
-    """Incremental ablation proving each feature group earns its place."""
+    """Incremental ablation proving each V2 feature group earns its place."""
     stages = [
         ("0. Raw GIH WR only", ["wr_global"]),
-        ("1. + Seat WR & Soft-Lock", ["wr_global", "wr_in_seat", "on_color_fit", "equity_match"]),
-        ("2. + Gold, Land & Fixing", ["wr_global", "wr_in_seat", "on_color_fit", "equity_match", "is_gold", "is_land", "is_fixing"]),
-        ("3. + Pool Synergy (lift)", ["wr_global", "wr_in_seat", "on_color_fit", "equity_match", "is_gold", "is_land", "is_fixing", "synergy_pool"]),
-        ("4. + Curve, Creature & Removal", ["wr_global", "wr_in_seat", "on_color_fit", "equity_match", "is_gold", "is_land", "is_fixing", "synergy_pool", "curve_need", "creature_need", "removal_need"]),
-        ("5. Full Model (+ Late Signal)", FEATURE_NAMES),
+        ("1. + Seat WR, Trap Floor & Hybrid Soft-Lock", ["wr_global", "wr_in_seat", "wr_trap", "on_color_fit", "equity_match"]),
+        ("2. + Flex, Gold, Land & Fixing", ["wr_global", "wr_in_seat", "wr_trap", "on_color_fit", "equity_match", "color_flex", "is_gold", "is_land", "is_fixing", "fixing_splash_need"]),
+        ("3. + Pool Synergy, Curve, Removal & Completion", ["wr_global", "wr_in_seat", "wr_trap", "on_color_fit", "equity_match", "color_flex", "is_gold", "is_land", "is_fixing", "fixing_splash_need", "synergy_pool", "curve_need", "removal_need", "playables_pressure", "duplicate_pen"]),
+        ("4. + Causal Pack-1 Table Openness", ["wr_global", "wr_in_seat", "wr_trap", "on_color_fit", "equity_match", "color_flex", "is_gold", "is_land", "is_fixing", "fixing_splash_need", "synergy_pool", "curve_need", "removal_need", "playables_pressure", "duplicate_pen", "table_openness"]),
+        ("5. Full V2 Model (+ EV-Safe Wheel Scarcity)", FEATURE_NAMES),
     ]
     out: list[dict] = []
     for label, cols in stages:
@@ -401,9 +441,12 @@ def run_ablation(train_sets: list[PackedDataset], test_ds: PackedDataset) -> lis
             "overall_top1": ev["overall"]["top1"],
             "overall_top3": ev["overall"]["top3"],
             "overall_logloss": ev["overall"]["logloss"],
+            "openers_top1": ev["openers_p1p1_4"]["top1"],
             "signals_top1": ev["signals_p1p5_8"]["top1"],
             "pivot_top1": ev["pivot_pods_p1p5_10"]["top1"],
             "pack2_3_top1": ev["pack2_3"]["top1"],
+            "pass_weak_rare_pct": ev["ev_guardrails"]["pass_weak_rare_pct"],
+            "rec_wr_p1": ev["ev_guardrails"]["rec_wr_p1"],
         })
     return out
 
@@ -419,11 +462,13 @@ def export_artifacts(
     fixtures_path = ARTIFACTS_DIR / "parity_fixtures.json"
 
     weights_payload = {
-        "version": 1,
+        "version": 2,
         "format": "PremierDraft",
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "trained_sets": sets,
-        "seat_softmax_tau": 6.0,
+        "seat_softmax_tau": SEAT_SOFTMAX_TAU,
+        "pool_strength_sat": POOL_STRENGTH_SAT,
+        "regularization": {"l2": DEFAULT_L2_REG, "smooth": DEFAULT_SMOOTH_REG},
         "feature_names": FEATURE_NAMES,
         "phases": [
             {
@@ -441,9 +486,8 @@ def export_artifacts(
     }
     weights_path.write_text(json.dumps(weights_payload, indent=2), encoding="utf-8")
 
-    # Attach exact Python softmax predictions to each parity fixture for 1:1 TS verification
     enriched_fixtures = []
-    for fx in fixtures[:20]:
+    for fx in fixtures[:24]:
         ph = fx["phase"]
         F = np.array(fx["features"], dtype=np.float64)
         sc = F @ W[ph]

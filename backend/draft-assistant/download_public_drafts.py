@@ -417,10 +417,25 @@ def ensure_set_samples(
     force_download: bool = False,
     force_extract: bool = False,
 ) -> dict[str, dict]:
-    catalog = fetch_catalog()
+    catalog: dict[str, dict] | None = None
     results: dict[str, dict] = {}
     for set_code in sets:
         code = set_code.upper()
+        top_p = CACHE_DIR / f"top_drafts_{code}.jsonl.gz"
+        out_p = CACHE_DIR / f"outcome_drafts_{code}.jsonl.gz"
+        meta_p = CACHE_DIR / f"sample_meta_{code}.json"
+        if not force_download and not force_extract and top_p.exists() and out_p.exists() and meta_p.exists():
+            meta = json.loads(meta_p.read_text(encoding="utf-8"))
+            print(f"\n[{code}] [cache] {meta.get('top', '?')} top + {meta.get('outcome', '?')} outcome drafts")
+            results[code] = {
+                "top_path": str(top_p),
+                "outcome_path": str(out_p),
+                "meta": meta,
+                "catalog": {},
+            }
+            continue
+        if catalog is None:
+            catalog = fetch_catalog()
         info = catalog.get(code)
         if not info:
             print(f"  [warn] No PremierDraft public dataset found for {code} — skipping.")
